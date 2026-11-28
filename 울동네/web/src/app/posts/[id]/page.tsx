@@ -78,6 +78,42 @@ function renderSimpleMarkdown(md: string) {
   });
 }
 
+function renderSummaryRows(summaryText: string) {
+  const lines = summaryText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  return (
+    <dl className="mt-3 divide-y divide-[#e8eaed]">
+      {lines.map((line, idx) => {
+        const colonIdx = line.indexOf(':');
+        if (colonIdx > 0 && colonIdx <= 12) {
+          const label = line.slice(0, colonIdx).replace(/^[-*•\s]+/, '').trim();
+          const value = line.slice(colonIdx + 1).trim();
+          return (
+            <div key={idx} className="flex flex-col gap-1.5 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-baseline sm:gap-4">
+              <dt className="w-24 shrink-0 text-[15px] font-bold text-[#1a73e8]">
+                {label}
+              </dt>
+              <dd className="flex-1 text-[17px] leading-[1.7] text-[#202124] sm:text-[18px]">
+                {value}
+              </dd>
+            </div>
+          );
+        }
+        return (
+          <div key={idx} className="py-2.5 first:pt-1 last:pb-0">
+            <dd className="text-[17px] leading-[1.7] text-[#202124] sm:text-[18px]">
+              {line}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
 export default async function PostDetailPage({
   params
 }: {
@@ -136,11 +172,11 @@ export default async function PostDetailPage({
           : <p className="text-[18px] leading-[1.85] text-[#202124]">{post.app_detail_summary}</p>}
       </section>
 
-      <section className="my-8 rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-6">
-        <div className="text-sm font-bold text-[#1a73e8]">마지막으로 확인하는 핵심 요약</div>
-        <p className="mt-2.5 whitespace-pre-line text-[19px] leading-[1.9] text-[#202124]">
-          {post.app_summary_3lines}
-        </p>
+      <section className="my-8 rounded-2xl border border-[#dfe3ea] bg-[#f8f9fa] p-5 sm:p-6">
+        <div className="border-b border-[#e8eaed] pb-2.5 text-[15px] font-bold text-[#1a73e8]">
+          마지막으로 확인하는 핵심 요약
+        </div>
+        {renderSummaryRows(post.app_summary_3lines)}
       </section>
 
       <ApplicationChecklist
