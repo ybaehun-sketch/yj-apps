@@ -21,7 +21,7 @@ export const Route = createFileRoute("/story/")({
 function StoryList() {
   const { data } = useSuspenseQuery(q);
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10 pb-12">
+    <main className="mx-auto max-w-[840px] px-5 py-10 pb-12">
       <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← 대나무숲에 외치러 가기</Link>
       <h1 className="mt-4 font-serif text-3xl font-bold">🎋 속풀이 칼럼</h1>
       <p className="mt-2 text-base text-muted-foreground">{D}</p>

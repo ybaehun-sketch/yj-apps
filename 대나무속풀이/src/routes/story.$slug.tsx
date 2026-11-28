@@ -35,7 +35,7 @@ function StoryPage() {
   const { slug } = Route.useParams();
   const { data: g } = useSuspenseQuery(q(slug));
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10 pb-12">
+    <main className="mx-auto max-w-[840px] px-5 py-10 pb-12">
       <Link to="/story" className="text-sm text-muted-foreground hover:text-foreground">← 속풀이 칼럼</Link>
       <article className="mt-4">
         <h1 className="font-serif text-3xl font-bold leading-snug">{g.title}</h1>

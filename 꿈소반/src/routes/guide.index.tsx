@@ -22,7 +22,7 @@ export const Route = createFileRoute("/guide/")({
 function GuideList() {
   const { data } = useSuspenseQuery(q);
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10">
+    <main className="mx-auto max-w-[840px] px-5 py-10">
       <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← 내 꿈 풀러 가기</Link>
       <h1 className="mt-4 font-serif text-3xl font-bold">🌙 꿈해몽 사전</h1>
       <p className="mt-2 text-base text-muted-foreground">{D}</p>
