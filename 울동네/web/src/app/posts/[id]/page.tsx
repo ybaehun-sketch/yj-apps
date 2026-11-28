@@ -150,14 +150,16 @@ export default async function PostDetailPage({
         contactPhone={post.contact_phone}
       />
 
-      <section className="mt-8 rounded-xl border border-[#dadce0] bg-white p-5">
-        <div className="text-sm font-bold text-[#202124]">공식 공고 원문 및 신청 확인</div>
-        <p className="mt-1 text-sm text-[#5f6368]">
+      <section className="mt-8 rounded-2xl border-2 border-[#c6d6f5] bg-white p-5 shadow-sm sm:p-6">
+        <div className="text-base font-bold text-[#202124]">공식 공고 원문 및 신청 확인</div>
+        <p className="mt-1 text-sm leading-relaxed text-[#5f6368]">
           본 글은 {post.org_name}의 공개 공고를 바탕으로 쉽게 정리한 안내문입니다. 최종 신청과 세부 기준 확인은 공식 페이지에서 진행해 주세요.
         </p>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-col gap-3">
           <SourceLinkWithInterstitial sourceUrl={post.source_url} />
-          <ShareButton title={displayTitle} variant="button" />
+          <div className="flex justify-end">
+            <ShareButton title={displayTitle} variant="button" />
+          </div>
         </div>
       </section>
 

@@ -52,9 +52,10 @@ export function SourceLinkWithInterstitial({
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleClick}
-        className="inline-flex items-center rounded-lg bg-[#1a73e8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1557b0]"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1a73e8] px-6 py-4 text-[18px] font-bold text-white shadow-md transition hover:bg-[#1557b0] active:scale-[0.99] sm:text-[19px]"
       >
-        공식 원문·신청 페이지 바로가기 ↗
+        <span>공식 원문·신청 페이지 바로가기</span>
+        <span aria-hidden="true" className="text-xl leading-none">↗</span>
       </a>
 
       {adModalOpen ? (
