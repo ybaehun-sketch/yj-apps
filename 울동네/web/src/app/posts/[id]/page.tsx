@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppInstallBanner } from '@/components/AppInstallBanner';
+import { ApplicationChecklist } from '@/components/ApplicationChecklist';
 import { DeadlineBadge } from '@/components/DeadlineBadge';
 import { ShareButton } from '@/components/ShareButton';
 import { SourceLinkWithInterstitial } from '@/components/SourceLinkWithInterstitial';
-import { fetchPublishedPostById } from '@/lib/supabase';
+import { fetchPublishedPostById, fetchRelatedPublishedPosts } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,6 +91,13 @@ export default async function PostDetailPage({
   }
 
   const displayTitle = post.blog_title || post.app_title;
+  const regionLabel =
+    post.region_sigungu === '전체' ? '전국 공통' : `${post.region_sido} ${post.region_sigungu}`;
+  const relatedPosts = await fetchRelatedPublishedPosts({
+    excludeId: post.id,
+    regionSido: post.region_sido,
+    limit: 4
+  });
 
   return (
     <article className="mx-auto max-w-3xl rounded-2xl border border-[#dfe3ea] bg-[#fcfbf8] p-6 shadow-sm sm:p-8">
@@ -135,6 +143,13 @@ export default async function PostDetailPage({
         </p>
       </section>
 
+      <ApplicationChecklist
+        regionLabel={regionLabel}
+        orgName={post.org_name}
+        deadlineDate={post.deadline_date}
+        contactPhone={post.contact_phone}
+      />
+
       <section className="mt-8 rounded-xl border border-[#dadce0] bg-white p-5">
         <div className="text-sm font-bold text-[#202124]">공식 공고 원문 및 신청 확인</div>
         <p className="mt-1 text-sm text-[#5f6368]">
@@ -147,6 +162,50 @@ export default async function PostDetailPage({
       </section>
 
       <AppInstallBanner />
+
+      {relatedPosts.length > 0 && (
+        <section className="mt-10 border-t border-[#dadce0] pt-8">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-[#202124]">
+              함께 확인하면 좋은 다른 지원금
+            </h2>
+            <Link href="/" className="text-sm font-medium text-[#1a73e8] hover:underline">
+              전체 보기 →
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {relatedPosts.map((rel) => {
+              const relRegion =
+                rel.region_sigungu === '전체'
+                  ? '전국 공통'
+                  : `${rel.region_sido} ${rel.region_sigungu}`;
+              return (
+                <Link
+                  key={rel.id}
+                  href={`/posts/${rel.id}`}
+                  className="flex flex-col justify-between rounded-xl border border-[#dfe3ea] bg-white p-4 transition hover:border-[#1a73e8] hover:shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#5f6368]">
+                      <span className="rounded bg-[#e8f0fe] px-2 py-0.5 text-[#1a73e8]">
+                        {relRegion}
+                      </span>
+                      <span>{rel.category}</span>
+                    </div>
+                    <h3 className="mt-2 line-clamp-2 text-[16px] font-bold leading-snug text-[#202124]">
+                      {rel.blog_title || rel.app_title}
+                    </h3>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between text-xs text-[#5f6368]">
+                    <span>{rel.org_name}</span>
+                    <DeadlineBadge deadlineDate={rel.deadline_date} prefix="마감:" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </article>
   );
 }

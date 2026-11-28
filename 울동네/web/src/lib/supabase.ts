@@ -91,6 +91,40 @@ export async function fetchPublishedPostById(id: string): Promise<WelfarePost | 
 }
 
 /**
+ * 퍼블릭 웹 매거진: 상세 글 하단 추천 글 목록 조회 (같은 지역 우선 + 최신 글 보충)
+ */
+export async function fetchRelatedPublishedPosts(options: {
+  excludeId: string;
+  regionSido?: string | null;
+  limit?: number;
+}): Promise<WelfarePost[]> {
+  const cfg = getPublicConfig();
+  if (!cfg) return [];
+
+  const limit = Math.max(1, options.limit ?? 4);
+  const query =
+    `${cfg.url}/rest/v1/uldongne_welfare_posts` +
+    `?blog_status=eq.published&id=neq.${encodeURIComponent(options.excludeId)}` +
+    `&order=blog_published_at.desc.nullslast,created_at.desc&limit=20`;
+
+  const res = await fetch(query, {
+    headers: {
+      apikey: cfg.anonKey,
+      Authorization: `Bearer ${cfg.anonKey}`
+    },
+    next: { revalidate: 60 }
+  });
+
+  if (!res.ok) return [];
+  const rows = (await res.json()) as WelfarePost[];
+  if (!options.regionSido) return rows.slice(0, limit);
+
+  const sameRegion = rows.filter((r) => r.region_sido === options.regionSido);
+  const others = rows.filter((r) => r.region_sido !== options.regionSido);
+  return [...sameRegion, ...others].slice(0, limit);
+}
+
+/**
  * 어드민: 블로그 초안 검토 대기(blog_status='draft') 목록 조회
  */
 export async function fetchDraftPosts(): Promise<WelfarePost[]> {
