@@ -3,7 +3,7 @@
     "name": "울동네",
     "slug": "uldongne-mobile",
     "owner": "yoobh",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "newArchEnabled": false,
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "app.yjstudio.uldongne",
-      "versionCode": 4,
+      "versionCode": 5,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
