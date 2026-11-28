@@ -23,6 +23,22 @@ export interface CloudflareSiteTraffic {
   requests: number;
 }
 
+export interface SearchConsoleQueryItem {
+  query: string;
+  clicks: number;
+  impressions: number;
+}
+
+export interface SearchConsoleSiteSummary {
+  siteUrl: string;
+  label: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number | null;
+  topQueries: SearchConsoleQueryItem[];
+}
+
 export interface ExternalIntegrationsSnapshot {
   checkedAt: string;
   expo: {
@@ -35,6 +51,13 @@ export interface ExternalIntegrationsSnapshot {
     connected: boolean;
     needsAnalyticsPermission: boolean;
     sites: CloudflareSiteTraffic[];
+    errorMessage: string | null;
+  };
+  searchConsole: {
+    connected: boolean;
+    serviceAccountEmail: string | null;
+    periodDays: number;
+    sites: SearchConsoleSiteSummary[];
     errorMessage: string | null;
   };
 }
@@ -304,8 +327,170 @@ async function fetchCloudflareTraffic(): Promise<ExternalIntegrationsSnapshot["c
   }
 }
 
+const SITE_LABEL_MAP: Array<{ match: string; label: string }> = [
+  { match: "teacuptarot.com", label: "찻잔타로" },
+  { match: "dreamsoban.app", label: "꿈소반" },
+  { match: "bambooforest.app", label: "대나무속풀이" },
+  { match: "wooldongne.com", label: "우리동네 웹" },
+  { match: "yjstudio.app", label: "회사홈페이지" },
+];
+
+function resolveSiteLabel(siteUrl: string): string {
+  const lower = siteUrl.toLowerCase();
+  const found = SITE_LABEL_MAP.find((item) => lower.includes(item.match));
+  if (found) return found.label;
+  return siteUrl.replace(/^sc-domain:/, "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+async function fetchSearchConsoleMetrics(): Promise<ExternalIntegrationsSnapshot["searchConsole"]> {
+  const { resolveServiceAccount, fetchGoogleAccessToken } = await import("./google-play-sync.server");
+  const sa = await resolveServiceAccount();
+  if (!sa) {
+    return {
+      connected: false,
+      serviceAccountEmail: null,
+      periodDays: 7,
+      sites: [],
+      errorMessage: "구글 공용 열쇠(google-play-reader.json)가 아직 등록되지 않았습니다.",
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const token = await fetchGoogleAccessToken(
+      sa,
+      "https://www.googleapis.com/auth/webmasters.readonly",
+    );
+
+    const sitesRes = await fetch("https://www.googleapis.com/webmasters/v3/sites", {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+
+    if (!sitesRes.ok) {
+      return {
+        connected: false,
+        serviceAccountEmail: sa.client_email,
+        periodDays: 7,
+        sites: [],
+        errorMessage:
+          sitesRes.status === 403
+            ? "구글 클라우드에서 서치콘솔 조회 스위치가 아직 켜지지 않았습니다."
+            : `서치콘솔 연결 오류 (${sitesRes.status})`,
+      };
+    }
+
+    const sitesJson = (await sitesRes.json()) as {
+      siteEntry?: Array<{ siteUrl?: string; permissionLevel?: string }>;
+    };
+
+    const authorizedSites = (sitesJson.siteEntry ?? [])
+      .map((s) => s.siteUrl)
+      .filter((u): u is string => Boolean(u));
+
+    if (authorizedSites.length === 0) {
+      return {
+        connected: false,
+        serviceAccountEmail: sa.client_email,
+        periodDays: 7,
+        sites: [],
+        errorMessage: "서치콘솔에 초대된 사이트가 아직 없습니다. 설정에서 아래 주소를 추가해 주세요.",
+      };
+    }
+
+    const endDate = new Date();
+    const startDate = new Date(endDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const startStr = startDate.toISOString().slice(0, 10);
+    const endStr = endDate.toISOString().slice(0, 10);
+
+    const siteResults = await Promise.all(
+      authorizedSites.map(async (siteUrl): Promise<SearchConsoleSiteSummary> => {
+        const encoded = encodeURIComponent(siteUrl);
+        const queryUrl = `https://www.googleapis.com/webmasters/v3/sites/${encoded}/searchAnalytics/query`;
+
+        const [summaryRes, queriesRes] = await Promise.all([
+          fetch(queryUrl, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ startDate: startStr, endDate: endStr }),
+            signal: controller.signal,
+          }),
+          fetch(queryUrl, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              startDate: startStr,
+              endDate: endStr,
+              dimensions: ["query"],
+              rowLimit: 3,
+            }),
+            signal: controller.signal,
+          }),
+        ]);
+
+        const summaryJson = summaryRes.ok
+          ? ((await summaryRes.json()) as {
+              rows?: Array<{ clicks?: number; impressions?: number; ctr?: number; position?: number }>;
+            })
+          : { rows: [] };
+
+        const queriesJson = queriesRes.ok
+          ? ((await queriesRes.json()) as {
+              rows?: Array<{ keys?: string[]; clicks?: number; impressions?: number }>;
+            })
+          : { rows: [] };
+
+        const agg = summaryJson.rows?.[0];
+        const topQueries: SearchConsoleQueryItem[] = (queriesJson.rows ?? []).map((r) => ({
+          query: r.keys?.[0] ?? "",
+          clicks: Math.round(r.clicks ?? 0),
+          impressions: Math.round(r.impressions ?? 0),
+        }));
+
+        return {
+          siteUrl,
+          label: resolveSiteLabel(siteUrl),
+          clicks: Math.round(agg?.clicks ?? 0),
+          impressions: Math.round(agg?.impressions ?? 0),
+          ctr: Number(((agg?.ctr ?? 0) * 100).toFixed(1)),
+          position: agg?.position ? Number(agg.position.toFixed(1)) : null,
+          topQueries,
+        };
+      }),
+    );
+
+    return {
+      connected: true,
+      serviceAccountEmail: sa.client_email,
+      periodDays: 7,
+      sites: siteResults,
+      errorMessage: null,
+    };
+  } catch {
+    return {
+      connected: false,
+      serviceAccountEmail: sa.client_email,
+      periodDays: 7,
+      sites: [],
+      errorMessage: "구글 서치콘솔 연결 시간이 초과되었거나 오류가 발생했습니다.",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function getExternalIntegrationsStatus(): Promise<ExternalIntegrationsSnapshot> {
-  const cloudflare = await fetchCloudflareTraffic();
+  const [cloudflare, searchConsole] = await Promise.all([
+    fetchCloudflareTraffic(),
+    fetchSearchConsoleMetrics(),
+  ]);
   return {
     checkedAt: new Date().toISOString(),
     expo: {
@@ -315,5 +500,6 @@ export async function getExternalIntegrationsStatus(): Promise<ExternalIntegrati
       errorMessage: null,
     },
     cloudflare,
+    searchConsole,
   };
 }

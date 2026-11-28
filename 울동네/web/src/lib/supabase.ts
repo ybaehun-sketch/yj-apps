@@ -139,7 +139,7 @@ export async function fetchAppPublishedPosts(): Promise<WelfarePost[]> {
 }
 
 /**
- * 어드민: 애매한 구간(70~84점) 앱 검토 대기 목록 조회 (app_status='draft')
+ * 어드민: 애매한 구간(70~74점) 앱 검토 대기 목록 조회 (app_status='draft')
  */
 export async function fetchAppPendingPosts(): Promise<WelfarePost[]> {
   const cfg = getAdminConfig();
@@ -147,7 +147,7 @@ export async function fetchAppPendingPosts(): Promise<WelfarePost[]> {
 
   const query =
     `${cfg.url}/rest/v1/uldongne_welfare_posts` +
-    `?app_status=eq.draft&ai_confidence=gte.70&ai_confidence=lt.85&order=created_at.desc&limit=50`;
+    `?app_status=eq.draft&ai_confidence=gte.70&ai_confidence=lt.75&order=created_at.desc&limit=50`;
 
   const res = await fetch(query, {
     headers: {

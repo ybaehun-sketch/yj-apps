@@ -18,15 +18,24 @@ import {
 import { ArrowUpDown, Check, RefreshCw, X as XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiKeyMonitorCard } from "@/components/admin/AiKeyMonitorCard";
-import { ExternalIntegrationsCard } from "@/components/admin/ExternalIntegrationsCard";
+import { StudioExpensesCard } from "@/components/admin/StudioExpensesCard";
 import { UnifiedBlogStudio } from "@/components/admin/UnifiedBlogStudio";
 import { TarotMemberBlock } from "@/components/admin/TarotMemberBlock";
 import { hubGetGooglePlaySyncStatus, hubSyncGooglePlay } from "@/lib/admin-hub.functions";
 import type { StudioAppBlock } from "@/lib/studio-blocks/registry";
 import type { AppPluginMetrics, StudioAppEntity, TelemetryDailyRow } from "@/lib/studio-hub/types";
 
+interface WebMetricsItem {
+  pageViews: number | null;
+  clicks: number | null;
+  impressions: number | null;
+  position: number | null;
+  topQueries: Array<{ query: string; clicks: number; impressions: number }>;
+}
+
 interface Props {
   apps: StudioAppEntity[];
+  webMetricsByAppId?: Record<string, WebMetricsItem>;
   selectedAppId: string | "all" | "blog";
   onSelectApp: (id: string | "all" | "blog") => void;
   onToggleMaintenance: (id: string) => void;
@@ -110,6 +119,7 @@ function MiniSparkline({
 
 export function Zone2Monitor({
   apps,
+  webMetricsByAppId = {},
   selectedAppId,
   onSelectApp,
   onToggleMaintenance,
@@ -122,8 +132,7 @@ export function Zone2Monitor({
   geminiConfigured,
   tarotConnected,
 }: Props) {
-  const [kpiPeriod, setKpiPeriod] = useState<"daily" | "monthly">("monthly");
-  const [sortKey, setSortKey] = useState<"revenue" | "dau" | "aiCost" | "profit" | "error">("revenue");
+  const [sortKey, setSortKey] = useState<"revenue" | "dau" | "pageViews" | "clicks" | "impressions">("revenue");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [pendingToggleApp, setPendingToggleApp] = useState<StudioAppEntity | null>(null);
 
@@ -168,23 +177,24 @@ export function Zone2Monitor({
     const list = [...apps];
     list.sort((a, b) => {
       const val = (x: StudioAppEntity) => {
+        const wm = webMetricsByAppId[x.id];
         switch (sortKey) {
           case "revenue":
             return x.yesterdayRevenue;
           case "dau":
             return x.dau;
-          case "aiCost":
-            return x.aiCost;
-          case "profit":
-            return x.yesterdayRevenue - x.aiCost;
-          case "error":
-            return x.errorCount;
+          case "pageViews":
+            return wm?.pageViews ?? -1;
+          case "clicks":
+            return wm?.clicks ?? -1;
+          case "impressions":
+            return wm?.impressions ?? -1;
         }
       };
       return sortDir === "desc" ? val(b) - val(a) : val(a) - val(b);
     });
     return list;
-  }, [apps, sortKey, sortDir]);
+  }, [apps, webMetricsByAppId, sortKey, sortDir]);
 
   // [통합 블로그] 뷰
   if (selectedAppId === "blog") {
@@ -207,19 +217,14 @@ export function Zone2Monitor({
 
   // [전체 통합] 뷰
   if (!selectedApp) {
-    const isDaily = kpiPeriod === "daily";
-    const dailyProfit = summary.totalRevenue - summary.totalAiCost;
-    const dailyMargin =
-      summary.totalRevenue > 0 ? Number(((dailyProfit / summary.totalRevenue) * 100).toFixed(1)) : 0;
-
     return (
       <div className="space-y-6">
-        {/* 상단: 기준 토글 + 4대 KPI 카드 */}
+        {/* 상단: 이번 달 누적 결산 4대 KPI 카드 */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {isDaily ? "어제 하루 스튜디오 성적표" : "이번 달 누적 결산"}
+                이번 달 누적 결산
               </h2>
               <Button
                 type="button"
@@ -242,94 +247,101 @@ export function Zone2Monitor({
                     : "구글 플레이 연결전"}
               </Button>
             </div>
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setKpiPeriod("daily")}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  isDaily ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                어제 기준
-              </button>
-              <button
-                type="button"
-                onClick={() => setKpiPeriod("monthly")}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  !isDaily ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                이번 달 누적
-              </button>
-            </div>
+            <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+              이번 달 누적 기준
+            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5">
               <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {isDaily ? "어제 총매출" : "이번 달 누적 매출"}
+                <p className="text-xs font-medium text-slate-500">이번 달 누적 매출</p>
+                <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+                  {summary.monthlyRevenue.toLocaleString()}원
                 </p>
-                <p className="mt-1 text-xl font-bold text-slate-900">
-                  {(isDaily ? summary.totalRevenue : summary.monthlyRevenue).toLocaleString()}원
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {isDaily
-                    ? "전 앱 합산"
-                    : `월말 예상 ${summary.projectedMonthlyRevenue.toLocaleString()}원`}
+                <p className="mt-1 text-xs text-slate-500">
+                  월말 예상 {summary.projectedMonthlyRevenue.toLocaleString()}원
                 </p>
               </div>
-              <MiniSparkline data={dailyByDate} dataKey="revenue" color="#0f172a" />
+              <MiniSparkline data={dailyByDate} dataKey="revenue" color="#60a5fa" />
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5">
               <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {isDaily ? "어제 통합 DAU" : "이번 달 누적 방문자"}
+                <p className="text-xs font-medium text-slate-500">이번 달 누적 방문자</p>
+                <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+                  {summary.monthlyVisitors.toLocaleString()}명
                 </p>
-                <p className="mt-1 text-xl font-bold text-slate-900">
-                  {(isDaily ? summary.totalDau : summary.monthlyVisitors).toLocaleString()}명
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {isDaily ? `${apps.length}개 서비스 합산` : `일평균 ${summary.totalDau.toLocaleString()}명`}
+                <p className="mt-1 text-xs text-slate-500">
+                  {apps.length}개 서비스 합산
                 </p>
               </div>
               <MiniSparkline data={dailyByDate} dataKey="dau" color="#2563eb" />
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5">
               <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {isDaily ? "어제 AI 원가" : "이번 달 누적 AI 비용"}
+                <p className="text-xs font-medium text-slate-500">이번 달 총 운영비</p>
+                <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+                  {summary.monthlyAiCost.toLocaleString()}원
                 </p>
-                <p className="mt-1 text-xl font-bold text-slate-900">
-                  {(isDaily ? summary.totalAiCost : summary.monthlyAiCost).toLocaleString()}원
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {isDaily
-                    ? `매출 대비 원가율 ${summary.aiCostRatio}%`
-                    : `월말 예상 ${summary.projectedMonthlyAiCost.toLocaleString()}원 (${summary.aiCostRatio}%)`}
+                <p className="mt-1 text-xs text-slate-500">
+                  구독 · 도메인 · AI 합산 (원가율 {summary.aiCostRatio}%)
                 </p>
               </div>
-              <MiniSparkline data={dailyByDate} dataKey="aiCost" color="#64748b" />
+              <MiniSparkline data={dailyByDate} dataKey="aiCost" color="#94a3b8" />
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5">
               <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {isDaily ? "어제 순수익" : "이번 달 누적 순수익"}
+                <p className="text-xs font-medium text-slate-500">이번 달 누적 순수익</p>
+                <p className="mt-1.5 text-2xl font-bold tabular-nums text-blue-700">
+                  {summary.monthlyNetProfit.toLocaleString()}원
                 </p>
-                <p className="mt-1 text-xl font-bold text-blue-700">
-                  {(isDaily ? dailyProfit : summary.monthlyNetProfit).toLocaleString()}원
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  AI 비용 제외 이익률 {isDaily ? dailyMargin : summary.netProfitMargin}%
+                <p className="mt-1 text-xs text-slate-500">
+                  총 운영비 제외 이익률 {summary.netProfitMargin}%
                 </p>
               </div>
-              <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                {isDaily ? "일간 결산" : "월간 결산"}
+              <span className="shrink-0 whitespace-nowrap rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                월간 결산
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* 중단 상부: 이번 달 매출 추이 비교 차트 */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">이번 달 매출 추이 비교</h3>
+              <p className="text-xs text-slate-500">구독형 앱 vs 광고·트래픽형 웹</p>
+            </div>
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={dailyByDate}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+                <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#94a3b8" }} />
+                <YAxis tick={{ fontSize: 12, fill: "#94a3b8" }} />
+                <Tooltip />
+                <Area
+                  type="monotone"
+                  dataKey="subscriptionRev"
+                  name="구독형 앱"
+                  stroke="#38bdf8"
+                  fill="rgba(56, 189, 248, 0.18)"
+                  strokeWidth={2}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="adTrafficRev"
+                  name="광고·트래픽형 웹"
+                  stroke="#60a5fa"
+                  fill="rgba(96, 165, 250, 0.16)"
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
@@ -347,52 +359,51 @@ export function Zone2Monitor({
                     {badge}
                   </span>
                 </div>
-                <span className="text-xs text-slate-500">컬럼 제목을 누르면 정렬 · 행을 누르면 상세 이동</span>
+                <span className="text-xs text-slate-500">컬럼 제목을 누르면 정렬됩니다</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full table-auto text-left text-[13px]">
                   <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
                     <tr>
-                      <th className="px-5 py-3 font-medium">앱 이름 / 카테고리</th>
-                      <th className="px-3 py-3 font-medium">상태</th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        <button type="button" onClick={() => toggleSort("revenue")} className="inline-flex items-center gap-1 hover:text-slate-900">
-                          어제 매출 <ArrowUpDown className="h-3 w-3" />
+                      <th className="min-w-[180px] whitespace-nowrap px-5 py-3.5 font-medium">앱 이름 / 카테고리</th>
+                      <th className="w-24 whitespace-nowrap px-4 py-3.5 text-center font-medium">상태</th>
+                      <th className="w-28 whitespace-nowrap px-4 py-3.5 text-right font-medium">
+                        <button type="button" onClick={() => toggleSort("revenue")} className="inline-flex items-center justify-end gap-1 hover:text-slate-900">
+                          이번 달 매출 <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        <button type="button" onClick={() => toggleSort("dau")} className="inline-flex items-center gap-1 hover:text-slate-900">
-                          DAU <ArrowUpDown className="h-3 w-3" />
+                      <th className="w-28 whitespace-nowrap px-4 py-3.5 text-right font-medium">
+                        <button type="button" onClick={() => toggleSort("dau")} className="inline-flex items-center justify-end gap-1 hover:text-slate-900">
+                          방문자수 <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        <button type="button" onClick={() => toggleSort("aiCost")} className="inline-flex items-center gap-1 hover:text-slate-900">
-                          어제 AI 원가 <ArrowUpDown className="h-3 w-3" />
+                      <th className="w-24 whitespace-nowrap px-4 py-3.5 text-right font-medium">
+                        <button type="button" onClick={() => toggleSort("pageViews")} className="inline-flex items-center justify-end gap-1 hover:text-slate-900">
+                          조회수 <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        <button type="button" onClick={() => toggleSort("profit")} className="inline-flex items-center gap-1 hover:text-slate-900">
-                          순이익 (원가율) <ArrowUpDown className="h-3 w-3" />
+                      <th className="w-24 whitespace-nowrap px-4 py-3.5 text-right font-medium">
+                        <button type="button" onClick={() => toggleSort("clicks")} className="inline-flex items-center justify-end gap-1 hover:text-slate-900">
+                          클릭수 <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        <button type="button" onClick={() => toggleSort("error")} className="inline-flex items-center gap-1 hover:text-slate-900">
-                          에러 <ArrowUpDown className="h-3 w-3" />
+                      <th className="w-24 whitespace-nowrap px-4 py-3.5 text-right font-medium">
+                        <button type="button" onClick={() => toggleSort("impressions")} className="inline-flex items-center justify-end gap-1 hover:text-slate-900">
+                          노출수 <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-3 text-center font-medium">원격 점검</th>
+                      <th className="w-24 whitespace-nowrap px-4 py-3.5 text-right font-medium">평균순위</th>
+                      <th className="min-w-[200px] whitespace-nowrap px-5 py-3.5 text-left font-medium">인기검색어</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {list.map((app) => {
                       const isPreLaunch = app.status === "pre_launch";
-                      const netProfit = app.yesterdayRevenue - app.aiCost;
-                      const highCostRatio = app.aiRevenueRatio > 20;
+                      const wm = webMetricsByAppId[app.id];
                       return (
                         <tr
                           key={app.id}
-                          onClick={() => onSelectApp(app.id)}
-                          className={`cursor-pointer transition-colors hover:bg-slate-50 ${
+                          className={`transition-colors hover:bg-slate-50 ${
                             app.status === "critical"
                               ? "bg-red-50/30"
                               : app.status === "warning"
@@ -402,14 +413,14 @@ export function Zone2Monitor({
                                   : ""
                           }`}
                         >
-                          <td className="px-5 py-3">
-                            <div className={`font-medium ${isPreLaunch ? "text-slate-500" : "text-slate-900"}`}>{app.name}</div>
-                            <div className="text-xs text-slate-400">{app.category}</div>
+                          <td className="whitespace-nowrap px-5 py-3.5">
+                            <div className={`text-sm font-semibold ${isPreLaunch ? "text-slate-500" : "text-slate-900"}`}>{app.name}</div>
+                            <div className="mt-0.5 text-xs text-slate-400">{app.category}</div>
                           </td>
-                          <td className="px-3 py-3">
+                          <td className="whitespace-nowrap px-4 py-3.5 text-center">
                             <StatusBadge status={app.status} />
                           </td>
-                          <td className="px-3 py-3 text-right font-medium text-slate-800">
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums text-slate-800">
                             {isPreLaunch ? (
                               <span className="text-slate-300">-</span>
                             ) : app.platformType === "web" && app.yesterdayRevenue === 0 ? (
@@ -418,60 +429,36 @@ export function Zone2Monitor({
                               `${app.yesterdayRevenue.toLocaleString()}원`
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600">
-                            {isPreLaunch ? <span className="text-slate-300">-</span> : app.dau.toLocaleString()}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-medium tabular-nums text-slate-700">
+                            {isPreLaunch ? <span className="text-slate-300">-</span> : `${app.dau.toLocaleString()}명`}
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600">
-                            {isPreLaunch ? <span className="text-slate-300">-</span> : app.aiCost > 0 ? `${app.aiCost.toLocaleString()}원` : <span className="text-xs text-slate-400">연결전</span>}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-600">
+                            {wm?.pageViews != null ? wm.pageViews.toLocaleString() : <span className="text-slate-400">-</span>}
                           </td>
-                          <td className="px-3 py-3 text-right">
-                            {isPreLaunch ? (
-                              <span className="text-slate-300">-</span>
-                            ) : app.platformType === "web" && app.yesterdayRevenue === 0 ? (
-                              <span className="text-xs text-slate-400">연결전</span>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums text-blue-700">
+                            {wm?.clicks != null ? `${wm.clicks.toLocaleString()}회` : <span className="font-normal text-slate-400">-</span>}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-600">
+                            {wm?.impressions != null ? `${wm.impressions.toLocaleString()}회` : <span className="text-slate-400">-</span>}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-600">
+                            {wm?.position != null ? `${wm.position}위` : <span className="text-slate-400">-</span>}
+                          </td>
+                          <td className="px-5 py-3.5 text-left">
+                            {wm?.topQueries && wm.topQueries.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {wm.topQueries.slice(0, 3).map((q) => (
+                                  <span
+                                    key={q.query}
+                                    className="whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
+                                  >
+                                    {q.query}
+                                  </span>
+                                ))}
+                              </div>
                             ) : (
-                              <>
-                                <div className={`font-medium ${highCostRatio ? "text-amber-600" : "text-slate-800"}`}>
-                                  {netProfit.toLocaleString()}원
-                                </div>
-                                <div className={`text-[11px] ${highCostRatio ? "font-semibold text-amber-600" : "text-slate-400"}`}>
-                                  원가율 {app.aiRevenueRatio}%
-                                </div>
-                              </>
+                              <span className="text-xs text-slate-400">-</span>
                             )}
-                          </td>
-                          <td className="px-3 py-3 text-right">
-                            {isPreLaunch ? (
-                              <span className="text-slate-300">-</span>
-                            ) : (
-                              <span
-                                className={
-                                  app.errorCount >= 10
-                                    ? "font-bold text-red-600"
-                                    : app.errorCount > 0
-                                      ? "font-semibold text-amber-600"
-                                      : "text-slate-400"
-                                }
-                              >
-                                {app.errorCount}건
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={() => setPendingToggleApp(app)}
-                              className={`inline-flex h-6 w-11 items-center rounded-full px-0.5 transition-colors ${
-                                app.maintenanceMode ? "bg-red-600" : "bg-slate-200"
-                              }`}
-                              title="원격 점검 모드 토글"
-                            >
-                              <span
-                                className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                                  app.maintenanceMode ? "translate-x-5" : "translate-x-0"
-                                }`}
-                              />
-                            </button>
                           </td>
                         </tr>
                       );
@@ -521,44 +508,8 @@ export function Zone2Monitor({
         {/* AI 열쇠 연결 현황 & 예상 잔액 게이지 */}
         <AiKeyMonitorCard />
 
-        {/* 외부 서비스 실시간 연동 현황 (Expo · 클라우드플레어) */}
-        <ExternalIntegrationsCard />
-
-        {/* 하단: 수익군별 일별 추이 비교 차트 */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">수익군별 7일 매출 추이 비교</h3>
-              <p className="text-xs text-slate-500">구독형 3종(톡비서·오답정복·러닝크루) vs 광고·트래픽형 4종</p>
-            </div>
-          </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dailyByDate}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#64748b" }} />
-                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} />
-                <Tooltip />
-                <Area
-                  type="monotone"
-                  dataKey="subscriptionRev"
-                  name="구독형 3종"
-                  stroke="#0f172a"
-                  fill="#cbd5e1"
-                  strokeWidth={2}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="adTrafficRev"
-                  name="광고·트래픽형 4종"
-                  stroke="#2563eb"
-                  fill="#dbeafe"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        {/* 스튜디오 운영비 · 구독 · 도메인 · 확장 대기 인프라 현황 */}
+        <StudioExpensesCard />
       </div>
     );
   }

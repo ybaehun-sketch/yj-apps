@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Bell, ChevronDown, ExternalLink, LogOut, ShieldCheck } from "lucide-react";
+import { Bell, ChevronDown, ExternalLink, LogOut, Moon, ShieldCheck, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StudioAppEntity } from "@/lib/studio-hub/types";
 
@@ -112,6 +112,8 @@ interface Props {
   };
   onOpenAlerts: () => void;
   onLogout: () => void;
+  darkMode?: boolean;
+  onToggleDarkMode?: () => void;
 }
 
 interface GroupItem extends StudioAppEntity {
@@ -212,6 +214,8 @@ export function Zone1PulseBar({
   summary,
   onOpenAlerts,
   onLogout,
+  darkMode = false,
+  onToggleDarkMode,
 }: Props) {
   const statusLabel =
     summary.overallStatus === "critical"
@@ -334,31 +338,23 @@ export function Zone1PulseBar({
             ✍️ 통합 블로그
           </button>
 
-          <GroupDropdown
-            label="🌐 웹 서비스"
-            apps={webApps}
-            selectedAppId={selectedAppId}
-            isGroupActive={activeGroup === "web"}
-            onSelectApp={(id) => {
-              setActiveGroup("web");
-              onSelectApp(id);
-            }}
-          />
-          <GroupDropdown
-            label="📱 핸드폰 앱"
-            apps={mobileApps}
-            selectedAppId={selectedAppId}
-            isGroupActive={activeGroup === "app"}
-            onSelectApp={(id) => {
-              setActiveGroup("app");
-              onSelectApp(id);
-            }}
-          />
           <QuickLinksDropdown />
         </nav>
 
-        {/* 우측: 긴급 알림 드로어 버튼 + 로그아웃 */}
+        {/* 우측: 다크모드 전환 + 긴급 알림 드로어 버튼 + 로그아웃 */}
         <div className="order-2 flex items-center gap-2 lg:order-3">
+          {onToggleDarkMode && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onToggleDarkMode}
+              title={darkMode ? "밝은 화면으로 전환" : "어두운 화면으로 전환"}
+              className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              {darkMode ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5" />}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

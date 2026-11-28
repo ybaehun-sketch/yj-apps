@@ -6,6 +6,7 @@ import {
   hubGetExternalIntegrations,
   hubGetLiveTelemetry,
   hubGetRecentAlerts,
+  hubGetStudioExpenses,
   hubResolveAlert,
 } from "@/lib/admin-hub.functions";
 import {
@@ -27,6 +28,7 @@ export function useStudioTelemetry(enabled = true) {
   const getLiveTelemetryFn = useServerFn(hubGetLiveTelemetry);
   const getExternalFn = useServerFn(hubGetExternalIntegrations);
   const getAiMonitorFn = useServerFn(hubGetAiKeyMonitor);
+  const getExpensesFn = useServerFn(hubGetStudioExpenses);
   const qc = useQueryClient();
 
   const [baseApps, setBaseApps] = useState<StudioAppEntity[]>(MOCK_APPS);
@@ -53,6 +55,13 @@ export function useStudioTelemetry(enabled = true) {
   const { data: aiMonitorData } = useQuery({
     queryKey: ["studio-ai-key-monitor"],
     queryFn: () => getAiMonitorFn(),
+    enabled,
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: expensesData } = useQuery({
+    queryKey: ["studio-expenses"],
+    queryFn: () => getExpensesFn(),
     enabled,
     refetchOnWindowFocus: false,
   });
@@ -89,7 +98,7 @@ export function useStudioTelemetry(enabled = true) {
       if (!live && !cfSite) return app;
 
       const yesterdayRevenue = live?.yesterdayRevenue ?? 0;
-      const dau = live?.dau ?? cfSite?.uniques ?? 0;
+      const dau = Math.max(live?.dau ?? 0, cfSite?.uniques ?? 0);
       const aiCost = live?.aiCost ?? 0;
       const aiRevenueRatio =
         yesterdayRevenue > 0 ? Number(((aiCost / yesterdayRevenue) * 100).toFixed(1)) : 0;
@@ -157,16 +166,35 @@ export function useStudioTelemetry(enabled = true) {
   const summary = useMemo(() => {
     const totalRevenue = apps.reduce((s, a) => s + a.yesterdayRevenue, 0);
     const totalDau = apps.reduce((s, a) => s + a.dau, 0);
-    const totalAiCost = apps.reduce((s, a) => s + a.aiCost, 0);
+    const liveDailyAiCost = apps.reduce((s, a) => s + a.aiCost, 0);
+    const trackedMonthlyAiCost = aiMonitorData?.totalSpentKrw ?? 0;
+    const dayOfMonth = Math.max(1, new Date().getDate());
+    const totalAiCost =
+      liveDailyAiCost > 0
+        ? liveDailyAiCost
+        : trackedMonthlyAiCost > 0
+          ? Math.round(trackedMonthlyAiCost / dayOfMonth)
+          : 0;
+
     const monthlyRevenue = dailyRows.length > 0 ? dailyRows.reduce((s, r) => s + r.revenue, 0) : totalRevenue;
     const projectedMonthlyRevenue = monthlyRevenue;
-    const monthlyVisitors = dailyRows.length > 0 ? dailyRows.reduce((s, r) => s + r.dau, 0) : totalDau;
-    const monthlyAiCost = dailyRows.length > 0 ? dailyRows.reduce((s, r) => s + r.aiCost, 0) : totalAiCost;
+    const dailyRowsVisitors = dailyRows.length > 0 ? dailyRows.reduce((s, r) => s + r.dau, 0) : 0;
+    const monthlyVisitors = Math.max(dailyRowsVisitors, totalDau);
+    const dailyRowsAiCost = dailyRows.length > 0 ? dailyRows.reduce((s, r) => s + r.aiCost, 0) : 0;
+    const baseMonthlyAiCost = Math.max(dailyRowsAiCost, trackedMonthlyAiCost);
+    const monthlyFixedAndDomainCost =
+      (expensesData?.fixedMonthlyKrw ?? 0) + (expensesData?.domainMonthlyKrw ?? 0);
+    const extraOpenAiCost =
+      expensesData?.items.find((i) => i.id === "openai_api")?.amountKrw ?? 0;
+    const monthlyAiCost =
+      expensesData && expensesData.monthlyTotalKrw > 0
+        ? Math.max(expensesData.monthlyTotalKrw, baseMonthlyAiCost + monthlyFixedAndDomainCost + extraOpenAiCost)
+        : baseMonthlyAiCost;
     const projectedMonthlyAiCost = monthlyAiCost;
     const monthlyNetProfit = monthlyRevenue - monthlyAiCost;
     const netProfitMargin =
       monthlyRevenue > 0 ? Number(((monthlyNetProfit / monthlyRevenue) * 100).toFixed(1)) : 0;
-    const aiCostRatio = totalRevenue > 0 ? Number(((totalAiCost / totalRevenue) * 100).toFixed(1)) : 0;
+    const aiCostRatio = monthlyRevenue > 0 ? Number(((monthlyAiCost / monthlyRevenue) * 100).toFixed(1)) : 0;
     const criticalCount = alerts.filter((a) => !a.resolved && a.severity === "critical").length;
     const warningCount = alerts.filter((a) => !a.resolved && a.severity === "warning").length;
     const overallStatus =
@@ -188,7 +216,7 @@ export function useStudioTelemetry(enabled = true) {
       warningCount,
       overallStatus: overallStatus as "normal" | "warning" | "critical",
     };
-  }, [apps, alerts]);
+  }, [apps, alerts, dailyRows, aiMonitorData, expensesData]);
 
   const dailyByDate = useMemo(() => {
     const map = new Map<
@@ -248,8 +276,46 @@ export function useStudioTelemetry(enabled = true) {
     setBorderlineNotices((prev) => prev.filter((n) => n.id !== noticeId));
   };
 
+  const webMetricsByAppId = useMemo(() => {
+    const cfDomainByAppId: Record<string, string> = {
+      ul_dongne: "wooldongne.com",
+      teacup_tarot: "teacuptarot.com",
+      kkum_soban: "dreamsoban.app",
+      ai_bamboo: "bambooforest.app",
+    };
+    const cfByDomain = new Map(
+      (externalData?.cloudflare.connected ? externalData.cloudflare.sites : []).map((s) => [s.domain, s]),
+    );
+    const scSites = externalData?.searchConsole.connected ? externalData.searchConsole.sites : [];
+
+    const result: Record<
+      string,
+      {
+        pageViews: number | null;
+        clicks: number | null;
+        impressions: number | null;
+        position: number | null;
+        topQueries: Array<{ query: string; clicks: number; impressions: number }>;
+      }
+    > = {};
+
+    for (const [appId, domain] of Object.entries(cfDomainByAppId)) {
+      const cf = cfByDomain.get(domain);
+      const sc = scSites.find((s) => s.siteUrl.toLowerCase().includes(domain));
+      result[appId] = {
+        pageViews: cf ? cf.pageViews : null,
+        clicks: sc ? sc.clicks : null,
+        impressions: sc ? sc.impressions : null,
+        position: sc ? sc.position : null,
+        topQueries: sc ? sc.topQueries : [],
+      };
+    }
+    return result;
+  }, [externalData]);
+
   return {
     apps,
+    webMetricsByAppId,
     alerts,
     summary,
     dailyByDate,

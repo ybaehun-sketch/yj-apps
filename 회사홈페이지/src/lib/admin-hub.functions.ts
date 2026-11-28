@@ -310,3 +310,63 @@ export const hubGetExternalIntegrations = createServerFn({ method: "GET" })
     const { getExternalIntegrationsStatus } = await import("./external-integrations.server");
     return getExternalIntegrationsStatus();
   });
+
+export const hubGetStudioExpenses = createServerFn({ method: "GET" })
+  .middleware([requireAdmin])
+  .handler(async () => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { getStudioExpenses } = await import("./studio-expenses.server");
+    return getStudioExpenses();
+  });
+
+export const hubUpdateStudioExpenseItem = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        amountKrw: z.number().min(0),
+        billingCycle: z.enum(["monthly", "yearly"]).optional(),
+        renewalDate: z.string().optional(),
+        memo: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { updateStudioExpenseItem } = await import("./studio-expenses.server");
+    return updateStudioExpenseItem(data);
+  });
+
+export const hubAddStudioExpenseItem = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        category: z.enum(["subscription", "ai", "domain", "scale_wait"]),
+        name: z.string().min(1),
+        amountKrw: z.number().min(0),
+        billingCycle: z.enum(["monthly", "yearly"]),
+        renewalDate: z.string().optional(),
+        memo: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { addStudioExpenseItem } = await import("./studio-expenses.server");
+    return addStudioExpenseItem(data);
+  });
+
+export const hubDeleteStudioExpenseItem = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1) }).parse(d))
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { deleteStudioExpenseItem } = await import("./studio-expenses.server");
+    return deleteStudioExpenseItem(data.id);
+  });

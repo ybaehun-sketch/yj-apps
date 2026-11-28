@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,28 @@ function AdminControlCenter() {
   const telemetry = useStudioTelemetry(Boolean(auth?.admin));
   const [selectedAppId, setSelectedAppId] = useState<string | "all" | "blog">("all");
   const [alertDrawerOpen, setAlertDrawerOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("yj_admin_dark_mode");
+      if (saved === "false") setDarkMode(false);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("yj_admin_dark_mode", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const [password, setPassword] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
@@ -80,7 +102,7 @@ function AdminControlCenter() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+      <div className={`${darkMode ? "dark admin-dark " : ""}flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500`}>
         보안 상태를 확인하고 있습니다...
       </div>
     );
@@ -88,7 +110,7 @@ function AdminControlCenter() {
 
   if (!auth?.admin) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className={`${darkMode ? "dark admin-dark " : ""}flex min-h-screen items-center justify-center bg-slate-50 px-4`}>
         <div className="w-full max-w-sm space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="space-y-1.5 text-center">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-800">
@@ -135,7 +157,7 @@ function AdminControlCenter() {
   const isDetailView = selectedAppId !== "all";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className={`${darkMode ? "dark admin-dark " : ""}min-h-screen bg-slate-50 text-slate-900`}>
       {/* Zone 1: 상단 글로벌 펄스 바 (64px 고정) */}
       <Zone1PulseBar
         apps={telemetry.apps}
@@ -144,14 +166,32 @@ function AdminControlCenter() {
         summary={telemetry.summary}
         onOpenAlerts={() => setAlertDrawerOpen(true)}
         onLogout={handleLogout}
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
       />
 
-      {/* 본문: 전체 통합 탭에서는 좌65%+우35% 분할 배치, 각 웹/앱 및 통합 블로그 상세 화면에서는 우측 패널을 숨기고 100% 와이드 화면 활용 */}
-      <main className={`mx-auto flex flex-col gap-6 px-4 py-6 lg:px-6 ${isDetailView ? "w-full max-w-[1700px]" : "max-w-[1600px] lg:flex-row"}`}>
-        {/* Zone 2: 모니터링 및 개별 작업 구역 (개별 웹/앱 이동 시 100% 전체 폭 활용) */}
-        <section className={`order-2 min-w-0 flex-1 ${isDetailView ? "w-full" : "lg:order-1 lg:basis-[65%]"}`}>
+      {/* 본문: 상단 접이식 원격 제어·대기함 바 + 하단 100% 전체 폭 모니터링 구역 */}
+      <main className="mx-auto flex w-full max-w-[1700px] flex-col gap-5 px-4 py-6 lg:px-6">
+        {/* Zone 3: 상단 접이식 액션 & 제어 센터 (평소엔 접혀 있고 누르면 펼쳐짐) */}
+        {!isDetailView && (
+          <section className="w-full">
+            <Zone3ControlCenter
+              apps={telemetry.apps}
+              selectedAppId={selectedAppId}
+              alerts={telemetry.alerts}
+              pendingBorderlineCount={pendingBorderlineCount}
+              onUpdateRemoteConfig={telemetry.updateRemoteConfig}
+              onResolveAlert={telemetry.resolveAlert}
+              onSelectApp={setSelectedAppId}
+            />
+          </section>
+        )}
+
+        {/* Zone 2: 모니터링 및 개별 작업 구역 (항상 100% 전체 폭 활용) */}
+        <section className="w-full min-w-0">
           <Zone2Monitor
             apps={telemetry.apps}
+            webMetricsByAppId={telemetry.webMetricsByAppId}
             selectedAppId={selectedAppId}
             onSelectApp={setSelectedAppId}
             onToggleMaintenance={telemetry.toggleMaintenance}
@@ -165,21 +205,6 @@ function AdminControlCenter() {
             tarotConnected={tarotConnected}
           />
         </section>
-
-        {/* Zone 3: 우측 35% 액션 & 제어 센터 (전체 통합 화면에서만 표시, 개별 웹/앱 및 블로그 화면에서는 공간 확장을 위해 숨김) */}
-        {!isDetailView && (
-          <section className="order-1 w-full shrink-0 lg:order-2 lg:basis-[35%] lg:max-w-[480px]">
-            <Zone3ControlCenter
-              apps={telemetry.apps}
-              selectedAppId={selectedAppId}
-              alerts={telemetry.alerts}
-              pendingBorderlineCount={pendingBorderlineCount}
-              onUpdateRemoteConfig={telemetry.updateRemoteConfig}
-              onResolveAlert={telemetry.resolveAlert}
-              onSelectApp={setSelectedAppId}
-            />
-          </section>
-        )}
       </main>
 
       {/* 우측 긴급 알림 드로어 */}

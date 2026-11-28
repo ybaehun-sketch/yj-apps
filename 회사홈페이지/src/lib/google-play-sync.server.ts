@@ -73,7 +73,7 @@ async function resolveBucketName(): Promise<string | null> {
   return null;
 }
 
-async function resolveServiceAccount(): Promise<ServiceAccountKey | null> {
+export async function resolveServiceAccount(): Promise<ServiceAccountKey | null> {
   const rawEnv = process.env["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"]?.trim();
   if (rawEnv) {
     try {
@@ -144,13 +144,16 @@ function pemToArrayBuffer(pem: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-async function fetchGoogleAccessToken(sa: ServiceAccountKey): Promise<string> {
+export async function fetchGoogleAccessToken(
+  sa: ServiceAccountKey,
+  scope = "https://www.googleapis.com/auth/devstorage.read_only",
+): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
   const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64UrlEncode(
     JSON.stringify({
       iss: sa.client_email,
-      scope: "https://www.googleapis.com/auth/devstorage.read_only",
+      scope,
       aud: sa.token_uri || "https://oauth2.googleapis.com/token",
       iat: nowSec,
       exp: nowSec + 3600,

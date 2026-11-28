@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ExternalLink, Megaphone, Power, Send, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Megaphone, Power, Send, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { StudioAppEntity, SystemAlertRow } from "@/lib/studio-hub/types";
@@ -29,6 +29,7 @@ export function Zone3ControlCenter({
 }: Props) {
   const [controlAppId, setControlAppId] = useState<string>(apps[0]?.id ?? "ul_dongne");
   const [confirmMaintenanceOpen, setConfirmMaintenanceOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
   // 상단 탭에서 개별 앱을 선택하면 원격 제어 대상도 해당 앱으로 자동 동기화
@@ -66,9 +67,50 @@ export function Zone3ControlCenter({
     setTimeout(() => bannerInputRef.current?.focus(), 50);
   };
 
+  const pendingTotal = activeAlerts.length + pendingBorderlineCount;
+
   return (
-    <aside className="space-y-5">
-      {/* 상단 카드: 원격 제어(Remote Config) 퀵 패널 */}
+    <aside className="space-y-4">
+      {/* 상단 접이식 요약 바 (평소에는 접혀 있고 클릭하면 펼쳐짐) */}
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-blue-300 hover:bg-slate-50/70"
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+          <span className="text-sm font-semibold text-slate-900">
+            원격 제어 퀵 패널 · 오늘의 처리 대기함
+          </span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+            대상: {targetApp?.name ?? "선택 없음"}
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              pendingTotal > 0
+                ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            처리 대기 {pendingTotal}건
+          </span>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600">
+          {expanded ? (
+            <>
+              접기 <ChevronUp className="h-4 w-4" />
+            </>
+          ) : (
+            <>
+              펼치기 <ChevronDown className="h-4 w-4" />
+            </>
+          )}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* 왼쪽 카드: 원격 제어(Remote Config) 퀵 패널 */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
@@ -253,6 +295,8 @@ export function Zone3ControlCenter({
               </Button>
             </div>
           </div>
+        </div>
+      )}
         </div>
       )}
     </aside>

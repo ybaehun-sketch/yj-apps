@@ -6,6 +6,7 @@ node_modules/
 dist/
 out/
 *.tsbuildinfo
+*.aab
 
 # Local secrets (never commit)
 .env

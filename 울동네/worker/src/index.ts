@@ -76,7 +76,7 @@ async function saveAndNotifyPost(
     region_code: target.region_code
   };
   const nowIso = new Date().toISOString();
-  const minConfidence = Number(env.APP_AUTO_PUBLISH_MIN_CONFIDENCE ?? 85);
+  const minConfidence = Number(env.APP_AUTO_PUBLISH_MIN_CONFIDENCE ?? 75);
 
   const shouldAutoPublishApp =
     env.AUTO_PUBLISH_ENABLED !== 'false' && generated.ai_confidence >= minConfidence;
