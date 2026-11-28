@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   title: '울동네 - 우리 동네 생활·복지·지원금 매거진',
   description:
     '로그인 없이 우리 동네와 중앙 정부의 보조금·돌봄·생활 혜택 소식을 쉽고 빠르게 확인하세요.',
+  icons: {
+    icon: '/favicon.png',
+    apple: '/app-icon.png'
+  },
   other: {
     'google-adsense-account': adsenseClient
   }
@@ -33,9 +37,13 @@ export default function RootLayout({
         <header className="border-b border-[#e3e7ed] bg-white">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1a73e8] text-sm font-bold text-white">
-                울
-              </span>
+              <img
+                src="/app-icon.png"
+                alt="울동네 앱 아이콘"
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-xl object-cover shadow-sm"
+              />
               <div>
                 <div className="text-lg font-bold tracking-tight text-[#202124]">울동네</div>
                 <div className="text-xs text-[#5f6368]">생활밀착 복지·지원금 매거진</div>
