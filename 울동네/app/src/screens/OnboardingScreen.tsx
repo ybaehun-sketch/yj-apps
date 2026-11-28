@@ -22,7 +22,7 @@ const MAX_KEYWORDS = 3;
 export function OnboardingScreen({ initialPrefs, onComplete }: OnboardingScreenProps) {
   const defaultRegion =
     REGION_OPTIONS.find((r) => r.code === initialPrefs?.regionCode) ??
-    REGION_OPTIONS.find((r) => r.code === '51720') ??
+    REGION_OPTIONS.find((r) => r.code === '11110') ??
     REGION_OPTIONS[0];
 
   const [selectedRegion, setSelectedRegion] = useState<RegionOption>(defaultRegion);
@@ -125,6 +125,7 @@ export function OnboardingScreen({ initialPrefs, onComplete }: OnboardingScreenP
             value={customInput}
             onChangeText={setCustomInput}
             placeholder="직접 입력 (예: 산후조리, 창업)"
+            placeholderTextColor="#80868b"
             style={styles.input}
             onSubmitEditing={handleAddCustomKeyword}
           />
@@ -224,6 +225,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#dadce0',
     borderRadius: 10,
@@ -233,15 +235,17 @@ const styles = StyleSheet.create({
     color: '#202124'
   },
   addBtn: {
-    backgroundColor: '#f1f3f4',
+    backgroundColor: '#e8f0fe',
     borderRadius: 10,
     paddingHorizontal: 16,
-    justifyContent: 'center'
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#d2e3fc'
   },
   addBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#202124'
+    color: '#1a73e8'
   },
   startBtn: {
     marginTop: 'auto',

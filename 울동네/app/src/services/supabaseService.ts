@@ -74,7 +74,12 @@ export async function fetchPostByNotificationPayload(payload: {
 }
 
 function getSamplePosts(regionCode: string): WelfarePost[] {
-  const regionName = regionCode === '51720' ? '홍천군' : '우리 동네';
+  const regionName =
+    regionCode === '11110'
+      ? '종로구'
+      : regionCode === '51720'
+        ? '홍천군'
+        : '우리 동네';
   return [
     {
       id: 'sample-1',
