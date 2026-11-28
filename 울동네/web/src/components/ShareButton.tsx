@@ -87,3 +87,58 @@ export function ShareButton({ title, variant = 'button' }: ShareButtonProps) {
     </button>
   );
 }
+
+export function CopyLinkButton() {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    if (typeof window === 'undefined') return;
+    const url = window.location.href;
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement('input');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // 클립보드 접근 불가 시 무시
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      title="링크 복사"
+      aria-label="링크 복사"
+      className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
+        copied
+          ? 'border-[#137333] bg-[#e6f4ea] text-[#137333]'
+          : 'border-[#dadce0] bg-white text-[#202124] hover:bg-[#f8f9fa]'
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={`h-4 w-4 ${copied ? 'text-[#137333]' : 'text-[#1a73e8]'}`}
+        aria-hidden="true"
+      >
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+      <span>{copied ? '복사 완료 ✓' : '링크 복사'}</span>
+    </button>
+  );
+}

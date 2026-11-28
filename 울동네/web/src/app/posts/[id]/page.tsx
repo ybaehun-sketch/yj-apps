@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { AppInstallBanner } from '@/components/AppInstallBanner';
 import { ApplicationChecklist } from '@/components/ApplicationChecklist';
 import { DeadlineBadge } from '@/components/DeadlineBadge';
-import { ShareButton } from '@/components/ShareButton';
+import { CopyLinkButton, ShareButton } from '@/components/ShareButton';
 import { SourceLinkWithInterstitial } from '@/components/SourceLinkWithInterstitial';
 import { fetchPublishedPostById, fetchRelatedPublishedPosts } from '@/lib/supabase';
 
@@ -193,7 +193,8 @@ export default async function PostDetailPage({
         </p>
         <div className="mt-5 flex flex-col gap-3">
           <SourceLinkWithInterstitial sourceUrl={post.source_url} />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            <CopyLinkButton />
             <ShareButton title={displayTitle} variant="button" />
           </div>
         </div>
