@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { listGuides } from "@/lib/guides.functions";
+import { selectLocalizedGuides } from "@/lib/guide-i18n";
 import { useI18n } from "@/lib/i18n";
 
 const q = queryOptions({ queryKey: ["guides"], queryFn: () => listGuides() });
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/guide/")({
 function GuideList() {
   const { data } = useSuspenseQuery(q);
   const { t, lang } = useI18n();
+  const localized = selectLocalizedGuides(data, lang);
   const locale = lang === "ja" ? "ja-JP" : lang === "zh-TW" ? "zh-TW" : lang === "en" ? "en-US" : "ko-KR";
 
   return (
@@ -29,8 +31,8 @@ function GuideList() {
       <h1 className="font-serif text-3xl font-bold">{t("guidesTitle")}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{t("guideListDesc")}</p>
       <ul className="mt-8 space-y-3">
-        {data.length === 0 && <li className="text-sm text-muted-foreground">{t("guideEmpty")}</li>}
-        {data.map((g) => (
+        {localized.length === 0 && <li className="text-sm text-muted-foreground">{t("guideEmpty")}</li>}
+        {localized.map((g) => (
           <li key={g.slug}>
             <Link to="/guide/$slug" params={{ slug: g.slug }} className="block rounded-2xl border bg-card p-5 shadow-warm hover:border-primary">
               <h2 className="font-serif text-lg font-bold">{g.title}</h2>

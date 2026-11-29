@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AD_ONLY_MODE } from "@/lib/access";
+import { selectLocalizedGuides } from "@/lib/guide-i18n";
 import { useI18n } from "@/lib/i18n";
 
 // 애드센스 심사용 탐색/콘텐츠 노출 영역 — 승인 후 필요시 이 파일 사용처만 지우면 원복됩니다.
@@ -23,7 +24,8 @@ type G = { slug: string; title: string; description: string | null; created_at: 
 
 export function LatestGuides({ guides }: { guides: G[] }) {
   const { t, lang } = useI18n();
-  if (!guides.length) return null;
+  const localizedGuides = selectLocalizedGuides(guides, lang);
+  if (!localizedGuides.length) return null;
   const locale = lang === "ja" ? "ja-JP" : lang === "zh-TW" ? "zh-TW" : lang === "en" ? "en-US" : "ko-KR";
   return (
     <section className="space-y-4">
@@ -35,7 +37,7 @@ export function LatestGuides({ guides }: { guides: G[] }) {
         <Link to="/guide" className="shrink-0 text-sm text-primary hover:underline">{t("guidesViewAll")}</Link>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {guides.slice(0, 8).map((g) => (
+        {localizedGuides.slice(0, 8).map((g) => (
           <Link key={g.slug} to="/guide/$slug" params={{ slug: g.slug }}
             className="block rounded-2xl border bg-card p-5 shadow-warm hover:border-primary">
             <h3 className="font-serif text-lg font-bold leading-snug">{g.title}</h3>

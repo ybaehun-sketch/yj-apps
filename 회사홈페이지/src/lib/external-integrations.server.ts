@@ -222,10 +222,14 @@ async function fetchCloudflareTraffic(): Promise<ExternalIntegrationsSnapshot["c
     };
   }
 
-  const today = new Date();
-  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-  const since = yesterday.toISOString().slice(0, 10);
-  const until = today.toISOString().slice(0, 10);
+  const kstToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const since = `${kstToday.slice(0, 8)}01`;
+  const until = kstToday;
   const zoneIds = STUDIO_CF_ZONES.map((z) => `"${z.id}"`).join(", ");
 
   const controller = new AbortController();
@@ -235,7 +239,7 @@ async function fetchCloudflareTraffic(): Promise<ExternalIntegrationsSnapshot["c
       viewer {
         zones(filter: {zoneTag_in: [${zoneIds}]}) {
           zoneTag
-          httpRequests1dGroups(limit: 5, filter: {date_geq: "${since}", date_leq: "${until}"}) {
+          httpRequests1dGroups(limit: 31, filter: {date_geq: "${since}", date_leq: "${until}"}) {
             sum { requests pageViews }
             uniq { uniques }
           }

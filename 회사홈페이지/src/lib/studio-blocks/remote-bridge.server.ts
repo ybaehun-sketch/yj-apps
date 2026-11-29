@@ -112,21 +112,25 @@ export async function remoteListPosts(appKey: string): Promise<{
     .from(table)
     .select("id, slug, title, description, body, published, updated_at, created_at")
     .order("created_at", { ascending: false })
-    .limit(60);
+    .limit(120);
 
   if (error) throw new Error(`${block.name} 글 목록을 불러오지 못했어요: ${error.message}`);
 
+  const isLocalizedVariant = (s: string) => /--(en|ja|zh-tw)$/i.test(s);
+
   return {
     connected: true,
-    items: (data ?? []).map((row) => ({
-      id: String(row.id),
-      slug: String(row.slug ?? ""),
-      title: String(row.title ?? ""),
-      description: String(row.description ?? ""),
-      body: String(row.body ?? ""),
-      published: Boolean(row.published),
-      updatedAt: String(row.updated_at || row.created_at || ""),
-    })),
+    items: (data ?? [])
+      .filter((row) => !isLocalizedVariant(String(row.slug ?? "")))
+      .map((row) => ({
+        id: String(row.id),
+        slug: String(row.slug ?? ""),
+        title: String(row.title ?? ""),
+        description: String(row.description ?? ""),
+        body: String(row.body ?? ""),
+        published: Boolean(row.published),
+        updatedAt: String(row.updated_at || row.created_at || ""),
+      })),
   };
 }
 
@@ -240,6 +244,50 @@ export async function remoteSavePost(
 
   if (error) throw new Error(`${block.name} 저장 실패: ${error.message}`);
   return { ok: true };
+}
+
+export async function remoteSaveMultilangPosts(
+  appKey: string,
+  baseSlug: string,
+  bundle: {
+    en?: { title: string; description: string; body: string } | undefined;
+    ja?: { title: string; description: string; body: string } | undefined;
+    zhTW?: { title: string; description: string; body: string } | undefined;
+  },
+  published: boolean,
+): Promise<void> {
+  const block = getBlock(appKey);
+  const client = createRemoteSupabase(block.remoteEnvPrefix);
+  if (!client || !block.blogAdapter || block.blogAdapter === "welfare_posts") return;
+
+  const table = getTableName(block.blogAdapter);
+  const cleanBase = baseSlug.trim().toLowerCase().replace(/--(en|ja|zh-tw)$/i, "");
+  if (!cleanBase) return;
+
+  const entries: Array<[string, { title: string; description: string; body: string } | undefined]> = [
+    [`${cleanBase}--en`, bundle.en],
+    [`${cleanBase}--ja`, bundle.ja],
+    [`${cleanBase}--zh-tw`, bundle.zhTW],
+  ];
+
+  const now = new Date().toISOString();
+  for (const [slug, content] of entries) {
+    if (!content?.title?.trim() || !content?.body?.trim()) continue;
+    const { data: existing } = await client.from(table).select("id").eq("slug", slug).maybeSingle();
+    const payload = {
+      slug,
+      title: content.title.trim(),
+      description: (content.description ?? "").trim(),
+      body: content.body,
+      published,
+      updated_at: now,
+    };
+    if (existing?.id) {
+      await client.from(table).update(payload).eq("id", existing.id);
+    } else {
+      await client.from(table).insert(payload);
+    }
+  }
 }
 
 export async function remoteDeletePost(appKey: string, id: string): Promise<{ ok: true }> {

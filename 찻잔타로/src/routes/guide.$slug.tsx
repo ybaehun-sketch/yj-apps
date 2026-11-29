@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getGuide } from "@/lib/guides.functions";
 import { GuideBody } from "@/components/GuideBody";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 
 const q = (slug: string) => queryOptions({ queryKey: ["guide", slug], queryFn: () => getGuide({ data: { slug } }) });
 
@@ -32,12 +33,20 @@ export const Route = createFileRoute("/guide/$slug")({
 
 function GuidePage() {
   const { slug } = Route.useParams();
-  const { data: g } = useSuspenseQuery(q(slug));
+  const { lang } = useI18n();
+  const { data: initialGuide } = useSuspenseQuery(q(slug));
+  const { data: localizedGuide } = useQuery({
+    queryKey: ["guide", slug, lang],
+    queryFn: () => getGuide({ data: { slug, lang } }),
+    initialData: initialGuide,
+  });
+  const g = localizedGuide ?? initialGuide;
+  const locale = lang === "ja" ? "ja-JP" : lang === "zh-TW" ? "zh-TW" : lang === "en" ? "en-US" : "ko-KR";
   return (
     <main className="mx-auto max-w-[840px] px-5 py-10">
       <article>
         <h1 className="font-serif text-3xl font-bold leading-snug">{g.title}</h1>
-        <p className="mt-2 text-xs text-muted-foreground">{new Date(g.created_at).toLocaleDateString("ko-KR")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{new Date(g.created_at).toLocaleDateString(locale)}</p>
         <div className="mt-8 rounded-3xl border bg-card p-6 shadow-warm"><GuideBody body={g.body} /></div>
       </article>
       <section className="mt-8 rounded-3xl border border-primary/30 bg-accent/40 p-6 text-center">

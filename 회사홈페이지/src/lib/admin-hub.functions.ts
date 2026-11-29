@@ -91,48 +91,359 @@ export const hubDeleteRemotePost = createServerFn({ method: "POST" })
     return remoteDeletePost(data.appKey, data.id);
   });
 
+async function callBlogGeminiJson<T>(promptText: string, estimatedWon: number): Promise<T> {
+  const { ensureLocalEnvLoaded } = await import("./server-env.server");
+  await ensureLocalEnvLoaded();
+  const apiKey = process.env["GEMINI_API_KEY"];
+  if (!apiKey) {
+    throw new Error("서버에 AI 열쇠(GEMINI_API_KEY)가 아직 설정되지 않았어요.");
+  }
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    },
+  );
+
+  if (!res.ok) throw new Error("AI 요청이 실패했어요.");
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const raw = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!raw) throw new Error("AI 응답이 비어 있어요.");
+
+  const { recordEstimatedAiSpend } = await import("./ai-key-monitor.server");
+  await recordEstimatedAiSpend("studio", estimatedWon);
+  return JSON.parse(raw) as T;
+}
+
+export const hubGetBlogAiSettings = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ appKey: z.string().min(1) }).parse(d))
+  .handler(async ({ data }) => {
+    const { getBlogAiSettings } = await import("./blog-ai-prompts.server");
+    return getBlogAiSettings(data.appKey);
+  });
+
+export const hubSaveBlogAiSettings = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        writerPrompt: z.string().max(4000).optional(),
+        editorPrompt: z.string().max(4000).optional(),
+        styleNotebook: z.string().max(3000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { saveBlogAiSettings } = await import("./blog-ai-prompts.server");
+    return saveBlogAiSettings(data);
+  });
+
 export const hubGenerateBlogDraft = createServerFn({ method: "POST" })
   .middleware([requireAdmin])
   .inputValidator((d: unknown) =>
     z.object({ appKey: z.string().min(1), prompt: z.string().min(1), topic: z.string().optional() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const { ensureLocalEnvLoaded } = await import("./server-env.server");
-    await ensureLocalEnvLoaded();
-    const apiKey = process.env["GEMINI_API_KEY"];
-    if (!apiKey) {
-      throw new Error("서버에 AI 열쇠(GEMINI_API_KEY)가 아직 설정되지 않았어요.");
-    }
+    const { getBlogAiSettings } = await import("./blog-ai-prompts.server");
+    const settings = await getBlogAiSettings(data.appKey);
+    const activePrompt = data.prompt.trim() || settings.writerPrompt;
 
-    const userPrompt = `${data.prompt}\n\n주제: ${data.topic?.trim() || "오늘 독자들이 가장 궁금해할 만한 실용적인 주제"}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"slug":"english-url-slug","title":"제목","description":"한줄요약(120자 이내)","body":"마크다운 본문"}`;
+    const userPrompt = `${activePrompt}\n\n[대표님 말투 수첩]\n${settings.styleNotebook}\n\n주제: ${data.topic?.trim() || "오늘 독자들이 가장 궁금해할 만한 실용적인 주제"}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"slug":"english-url-slug","title":"제목","description":"한줄요약(120자 이내)","body":"마크다운 본문"}`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: userPrompt }] }],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      },
-    );
+    const parsed = await callBlogGeminiJson<{
+      slug?: string;
+      title?: string;
+      description?: string;
+      body?: string;
+    }>(userPrompt, 3);
 
-    if (!res.ok) throw new Error("AI 초안 생성 요청이 실패했어요.");
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const raw = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!raw) throw new Error("AI 응답이 비어 있어요.");
-
-    const parsed = JSON.parse(raw) as { slug?: string; title?: string; description?: string; body?: string };
-    const { recordEstimatedAiSpend } = await import("./ai-key-monitor.server");
-    await recordEstimatedAiSpend("studio", 3);
     return {
       slug: (parsed.slug || `draft-${Date.now()}`).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
       title: parsed.title || "AI 초안 제목",
       description: parsed.description || "",
       body: parsed.body || "",
+    };
+  });
+
+export const hubReviewBlogDraft = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        title: z.string().min(1),
+        description: z.string().optional(),
+        body: z.string().min(1),
+        editorPrompt: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { getBlogAiSettings } = await import("./blog-ai-prompts.server");
+    const settings = await getBlogAiSettings(data.appKey);
+    const activeEditorPrompt = data.editorPrompt?.trim() || settings.editorPrompt;
+
+    const reviewPrompt = `${activeEditorPrompt}\n\n[대표님 말투 수첩]\n${settings.styleNotebook}\n\n[검수할 초안]\n제목: ${data.title}\n한 줄 요약: ${data.description || "(없음)"}\n본문:\n${data.body}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"score":88,"summary":"편집장 한줄 총평","aiCliches":["발견된 AI 티 문구 (없으면 빈 배열)"],"adsenseWarnings":["애드센스 주의 문구 (문제 없으면 빈 배열)"],"revisedTitle":"다듬어진 제목","revisedDescription":"다듬어진 한줄요약(120자 이내)","revisedBody":"다듬어진 마크다운 본문"}`;
+
+    const parsed = await callBlogGeminiJson<{
+      score?: number;
+      summary?: string;
+      aiCliches?: string[];
+      adsenseWarnings?: string[];
+      revisedTitle?: string;
+      revisedDescription?: string;
+      revisedBody?: string;
+    }>(reviewPrompt, 2);
+
+    return {
+      score: Math.max(0, Math.min(100, Math.round(Number(parsed.score ?? 85)))),
+      summary: parsed.summary || "전체적인 흐름을 다듬었습니다.",
+      aiCliches: Array.isArray(parsed.aiCliches) ? parsed.aiCliches.slice(0, 6) : [],
+      adsenseWarnings: Array.isArray(parsed.adsenseWarnings) ? parsed.adsenseWarnings.slice(0, 6) : [],
+      revisedTitle: parsed.revisedTitle || data.title,
+      revisedDescription: parsed.revisedDescription ?? data.description ?? "",
+      revisedBody: parsed.revisedBody || data.body,
+    };
+  });
+
+export const hubLearnStyleFromEdit = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        originalBody: z.string().min(1),
+        editedBody: z.string().min(1),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { getBlogAiSettings, saveBlogAiSettings } = await import("./blog-ai-prompts.server");
+    const settings = await getBlogAiSettings(data.appKey);
+
+    const learnPrompt = `대표님이 AI 초안을 직접 수정하셨습니다. 기존 말투 수첩을 바탕으로, 대표님이 고친 어투·단어·문장 호흡 규칙만 뽑아 20줄 이내의 간결한 불릿(-) 목록으로 압축·갱신해 주세요.\n\n[기존 말투 수첩]\n${settings.styleNotebook}\n\n[AI 초안 일부]\n${data.originalBody.slice(0, 1500)}\n\n[대표님 수정본 일부]\n${data.editedBody.slice(0, 1500)}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"updatedNotebook":"- 규칙1\\n- 규칙2","learnedNote":"이번에 새로 배운 핵심 습관 1줄 요약"}`;
+
+    const parsed = await callBlogGeminiJson<{
+      updatedNotebook?: string;
+      learnedNote?: string;
+    }>(learnPrompt, 1);
+
+    const updated = await saveBlogAiSettings({
+      appKey: data.appKey,
+      styleNotebook: parsed.updatedNotebook?.trim() || settings.styleNotebook,
+    });
+
+    return {
+      styleNotebook: updated.styleNotebook,
+      learnedNote: parsed.learnedNote || "대표님의 수정 말투를 수첩에 반영했어요.",
+    };
+  });
+
+const localizedPostSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  body: z.string(),
+});
+
+async function translateToThreeLanguages(input: {
+  title: string;
+  description?: string | undefined;
+  body: string;
+}) {
+  const translatePrompt = `당신은 YJ 스튜디오의 글로벌 콘텐츠 현지화 팀입니다.
+아래 한국어 블로그 글을 영어(en), 일본어(ja), 대만 중국어 번체(zhTW) 3개 언어로 자연스럽게 현지화 번역해 주세요.
+- 단순 직역이 아니라, 각 언어권 독자가 읽기 편하고 검색하기 좋은 자연스러운 어투와 마크다운 구조를 유지하세요.
+- 대만 중국어는 반드시 번체자(繁體中文)로 작성하세요.
+
+[원문]
+제목: ${input.title}
+한 줄 요약: ${input.description || ""}
+본문:
+${input.body}
+
+반드시 아래 JSON 형식으로만 답해 주세요:
+{
+  "en": {"title": "...", "description": "...", "body": "..."},
+  "ja": {"title": "...", "description": "...", "body": "..."},
+  "zhTW": {"title": "...", "description": "...", "body": "..."}
+}`;
+
+  const parsed = await callBlogGeminiJson<{
+    en?: { title?: string; description?: string; body?: string };
+    ja?: { title?: string; description?: string; body?: string };
+    zhTW?: { title?: string; description?: string; body?: string };
+  }>(translatePrompt, 5);
+
+  return {
+    en: {
+      title: parsed.en?.title || input.title,
+      description: parsed.en?.description || "",
+      body: parsed.en?.body || "",
+    },
+    ja: {
+      title: parsed.ja?.title || input.title,
+      description: parsed.ja?.description || "",
+      body: parsed.ja?.body || "",
+    },
+    zhTW: {
+      title: parsed.zhTW?.title || input.title,
+      description: parsed.zhTW?.description || "",
+      body: parsed.zhTW?.body || "",
+    },
+  };
+}
+
+export const hubTranslateBlogPost = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        postKey: z.string().optional(),
+        title: z.string().min(1),
+        description: z.string().optional(),
+        body: z.string().min(1),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const translations = await translateToThreeLanguages({
+      title: data.title,
+      description: data.description,
+      body: data.body,
+    });
+    if (data.postKey?.trim()) {
+      const { saveMultilangBundle } = await import("./blog-multilang.server");
+      await saveMultilangBundle(data.appKey, data.postKey, translations);
+      if (data.appKey === "teacuptarot") {
+        const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
+        await remoteSaveMultilangPosts(data.appKey, data.postKey, translations, true);
+      }
+    }
+    return translations;
+  });
+
+export const hubGetMultilangBundle = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ appKey: z.string().min(1), postKey: z.string().min(1) }).parse(d))
+  .handler(async ({ data }) => {
+    const { getMultilangBundle } = await import("./blog-multilang.server");
+    return getMultilangBundle(data.appKey, data.postKey);
+  });
+
+export const hubSaveMultilangBundle = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        postKey: z.string().min(1),
+        en: localizedPostSchema.optional(),
+        ja: localizedPostSchema.optional(),
+        zhTW: localizedPostSchema.optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { saveMultilangBundle } = await import("./blog-multilang.server");
+    const saved = await saveMultilangBundle(data.appKey, data.postKey, {
+      ...(data.en ? { en: data.en } : {}),
+      ...(data.ja ? { ja: data.ja } : {}),
+      ...(data.zhTW ? { zhTW: data.zhTW } : {}),
+    });
+    if (data.appKey === "teacuptarot") {
+      const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
+      await remoteSaveMultilangPosts(data.appKey, data.postKey, saved, true);
+    }
+    return saved;
+  });
+
+export const hubOneClickPublishPost = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        appKey: z.string().min(1),
+        topic: z.string().optional(),
+        includeMultilang: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { getBlogAiSettings } = await import("./blog-ai-prompts.server");
+    const { remoteSavePost } = await import("./studio-blocks/remote-bridge.server");
+    const { saveMultilangBundle } = await import("./blog-multilang.server");
+
+    const settings = await getBlogAiSettings(data.appKey);
+    const topicLine =
+      data.topic?.trim() || "오늘 독자들이 가장 공감하고 오래 머물며 읽을 만한 참신하고 실용적인 주제";
+
+    const draftPrompt = `${settings.writerPrompt}\n\n[대표님 말투 수첩]\n${settings.styleNotebook}\n\n주제: ${topicLine}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"slug":"english-url-slug","title":"제목","description":"한줄요약(120자 이내)","body":"마크다운 본문"}`;
+    const draft = await callBlogGeminiJson<{
+      slug?: string;
+      title?: string;
+      description?: string;
+      body?: string;
+    }>(draftPrompt, 3);
+
+    const slug = `${(draft.slug || "post").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "post"}-${Date.now().toString(36).slice(-4)}`;
+    const draftTitle = draft.title || "AI 추천 글";
+    const draftDesc = draft.description || "";
+    const draftBody = draft.body || "";
+
+    const reviewPrompt = `${settings.editorPrompt}\n\n[대표님 말투 수첩]\n${settings.styleNotebook}\n\n[검수할 초안]\n제목: ${draftTitle}\n한 줄 요약: ${draftDesc}\n본문:\n${draftBody}\n\n반드시 아래 JSON 형식으로만 답해 주세요:\n{"score":90,"summary":"편집장 한줄 총평","revisedTitle":"다듬어진 제목","revisedDescription":"다듬어진 한줄요약(120자 이내)","revisedBody":"다듬어진 마크다운 본문"}`;
+    const reviewed = await callBlogGeminiJson<{
+      score?: number;
+      summary?: string;
+      revisedTitle?: string;
+      revisedDescription?: string;
+      revisedBody?: string;
+    }>(reviewPrompt, 2);
+
+    const finalTitle = reviewed.revisedTitle || draftTitle;
+    const finalDesc = reviewed.revisedDescription ?? draftDesc;
+    const finalBody = reviewed.revisedBody || draftBody;
+
+    await remoteSavePost(data.appKey, {
+      slug,
+      title: finalTitle,
+      description: finalDesc,
+      body: finalBody,
+      published: true,
+    });
+
+    let translations: Awaited<ReturnType<typeof translateToThreeLanguages>> | null = null;
+    if (data.includeMultilang) {
+      translations = await translateToThreeLanguages({
+        title: finalTitle,
+        description: finalDesc,
+        body: finalBody,
+      });
+      await saveMultilangBundle(data.appKey, slug, translations);
+      if (data.appKey === "teacuptarot") {
+        const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
+        await remoteSaveMultilangPosts(data.appKey, slug, translations, true);
+      }
+    }
+
+    return {
+      slug,
+      title: finalTitle,
+      description: finalDesc,
+      body: finalBody,
+      reviewScore: Math.max(0, Math.min(100, Math.round(Number(reviewed.score ?? 88)))),
+      reviewSummary: reviewed.summary || "작성 및 편집장 검수 완료",
+      translations,
     };
   });
 
