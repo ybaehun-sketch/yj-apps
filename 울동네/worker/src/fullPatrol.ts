@@ -14,6 +14,7 @@ import {
   checkRecentPatrolCompleted,
   fetchKoreanRelayTargets,
   fetchOldestActiveTargets,
+  fetchTargetById,
   recordPatrolBriefing,
   updateCrawlTargetState,
   type PatrolBriefingTargetItem
@@ -22,11 +23,13 @@ import type { CrawlTarget, Env } from './types';
 
 function parseCliArgs(argv: string[]): {
   sigungu?: string;
+  targetId?: string;
   finalizeBlog?: boolean;
   koreanRelay: boolean;
   force: boolean;
 } {
   let sigungu: string | undefined;
+  let targetId: string | undefined;
   let finalizeBlog: boolean | undefined;
   let koreanRelay = false;
   let force = false;
@@ -37,6 +40,10 @@ function parseCliArgs(argv: string[]): {
       sigungu = arg.slice('--sigungu='.length).trim() || undefined;
     } else if (arg === '--sigungu' && argv[i + 1]) {
       sigungu = argv[++i].trim() || undefined;
+    } else if (arg.startsWith('--target-id=')) {
+      targetId = arg.slice('--target-id='.length).trim() || undefined;
+    } else if (arg === '--target-id' && argv[i + 1]) {
+      targetId = argv[++i].trim() || undefined;
     } else if (arg === '--finalize-blog') {
       finalizeBlog = true;
     } else if (arg === '--no-finalize-blog') {
@@ -48,7 +55,7 @@ function parseCliArgs(argv: string[]): {
     }
   }
 
-  return { sigungu, finalizeBlog, koreanRelay, force };
+  return { sigungu, targetId, finalizeBlog, koreanRelay, force };
 }
 
 function isKstAfternoonBlogWindow(date = new Date()): boolean {
@@ -118,10 +125,10 @@ async function main(): Promise<void> {
     throw new Error('필수 환경 변수(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY)가 없습니다.');
   }
 
-  const { sigungu, finalizeBlog: cliFinalize, koreanRelay, force } = parseCliArgs(process.argv.slice(2));
+  const { sigungu, targetId, finalizeBlog: cliFinalize, koreanRelay, force } = parseCliArgs(process.argv.slice(2));
 
-  // 다른 컴퓨터(회사/집)에서 이미 최근에 순찰을 마쳤는지 확인하여 중복 실행 및 리소스/비용 낭비 방지
-  if (!force && !sigungu) {
+  // 다른 컴퓨터(회사/집)에서 이미 최근에 순찰을 마쳤는지 확인하여 중복 실행 및 리소스/비용 낭비 방지 (단일 타겟 재순찰은 제외)
+  if (!force && !sigungu && !targetId) {
     const recent = await checkRecentPatrolCompleted(env, {
       patrolType: koreanRelay ? 'reserve' : 'main',
       maxAgeMinutes: 45
@@ -137,11 +144,11 @@ async function main(): Promise<void> {
     }
   }
 
-  const shouldFinalizeBlog = koreanRelay ? false : (cliFinalize ?? isKstAfternoonBlogWindow());
+  const shouldFinalizeBlog = (koreanRelay || targetId) ? false : (cliFinalize ?? isKstAfternoonBlogWindow());
   const maxNewPosts = Number(env.MAX_NEW_POSTS_PER_TARGET || '5');
   const roundStartedAt = new Date().toISOString();
 
-  if (shouldFinalizeBlog && !sigungu) {
+  if (shouldFinalizeBlog && !sigungu && !targetId) {
     try {
       const preSummary = await finalizeDailyBlogDrafts(env, { clearRemaining: false });
       console.log('[통합 순찰] 새벽 회차 선제 블로그 초안 보장:', JSON.stringify(preSummary));
@@ -150,11 +157,13 @@ async function main(): Promise<void> {
     }
   }
 
-  const targets = koreanRelay
-    ? await fetchKoreanRelayTargets(env)
-    : await fetchOldestActiveTargets(env, 1000, roundStartedAt, sigungu);
+  const targets = targetId
+    ? await fetchTargetById(env, targetId)
+    : koreanRelay
+      ? await fetchKoreanRelayTargets(env)
+      : await fetchOldestActiveTargets(env, 1000, roundStartedAt, sigungu);
   console.log(
-    `[${koreanRelay ? '한국 중계 순찰 출동' : '울동네 통합 순찰 출동'}] 대상 ${targets.length}곳${sigungu ? ` (${sigungu})` : ''}, 블로그마무리=${shouldFinalizeBlog}`
+    `[${targetId ? '울동네 개별 대상 직접 재순찰 출동' : koreanRelay ? '한국 중계 순찰 출동' : '울동네 통합 순찰 출동'}] 대상 ${targets.length}곳${targetId ? ` (ID: ${targetId})` : sigungu ? ` (${sigungu})` : ''}, 블로그마무리=${shouldFinalizeBlog}`
   );
 
   let createdPosts = 0;
@@ -225,7 +234,7 @@ async function main(): Promise<void> {
   }
 
   const successCount = Math.max(0, targets.length - problemTargets.length);
-  if (!sigungu && targets.length > 0) {
+  if (!sigungu && !targetId && targets.length > 0) {
     await recordPatrolBriefing(env, {
       patrolType: koreanRelay ? 'reserve' : 'main',
       roundStartedAt,
@@ -237,7 +246,7 @@ async function main(): Promise<void> {
   }
 
   let blogSummary: unknown;
-  if (shouldFinalizeBlog && !sigungu) {
+  if (shouldFinalizeBlog && !sigungu && !targetId) {
     blogSummary = await finalizeDailyBlogDrafts(env, { clearRemaining: true });
     try {
       const cleanedCount = await cleanupOldWelfarePosts(env);
