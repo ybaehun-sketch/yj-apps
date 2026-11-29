@@ -24,6 +24,12 @@ import { Route as AuthenticatedReadingsRouteImport } from './routes/_authenticat
 import { Route as GuideIndexRouteImport } from './routes/guide.index'
 import { Route as GuideSlugRouteImport } from './routes/guide.$slug'
 import { Route as AuthenticatedReadingIdRouteImport } from './routes/_authenticated/reading.$id'
+import { Route as EnGuideIndexRouteImport } from './routes/en.guide.index'
+import { Route as EnGuideSlugRouteImport } from './routes/en.guide.$slug'
+import { Route as JaGuideIndexRouteImport } from './routes/ja.guide.index'
+import { Route as JaGuideSlugRouteImport } from './routes/ja.guide.$slug'
+import { Route as ZhTwGuideIndexRouteImport } from './routes/zh-tw.guide.index'
+import { Route as ZhTwGuideSlugRouteImport } from './routes/zh-tw.guide.$slug'
 import { Route as ApiPublicGuideImageNameRouteImport } from './routes/api/public/guide-image.$name'
 
 const IndexRoute = IndexRouteImport.update({
@@ -100,6 +106,36 @@ const AuthenticatedReadingIdRoute = AuthenticatedReadingIdRouteImport.update({
   path: '/reading/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const EnGuideIndexRoute = EnGuideIndexRouteImport.update({
+  id: '/en/guide/',
+  path: '/en/guide/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGuideSlugRoute = EnGuideSlugRouteImport.update({
+  id: '/en/guide/$slug',
+  path: '/en/guide/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaGuideIndexRoute = JaGuideIndexRouteImport.update({
+  id: '/ja/guide/',
+  path: '/ja/guide/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaGuideSlugRoute = JaGuideSlugRouteImport.update({
+  id: '/ja/guide/$slug',
+  path: '/ja/guide/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZhTwGuideIndexRoute = ZhTwGuideIndexRouteImport.update({
+  id: '/zh-tw/guide/',
+  path: '/zh-tw/guide/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZhTwGuideSlugRoute = ZhTwGuideSlugRouteImport.update({
+  id: '/zh-tw/guide/$slug',
+  path: '/zh-tw/guide/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicGuideImageNameRoute = ApiPublicGuideImageNameRouteImport.update({
   id: '/api/public/guide-image/$name',
   path: '/api/public/guide-image/$name',
@@ -121,6 +157,12 @@ export interface FileRoutesByFullPath {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide/': typeof GuideIndexRoute
   '/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/en/guide/$slug': typeof EnGuideSlugRoute
+  '/ja/guide/$slug': typeof JaGuideSlugRoute
+  '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
+  '/en/guide/': typeof EnGuideIndexRoute
+  '/ja/guide/': typeof JaGuideIndexRoute
+  '/zh-tw/guide/': typeof ZhTwGuideIndexRoute
   '/api/public/guide-image/$name': typeof ApiPublicGuideImageNameRoute
 }
 export interface FileRoutesByTo {
@@ -138,6 +180,12 @@ export interface FileRoutesByTo {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide': typeof GuideIndexRoute
   '/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/en/guide/$slug': typeof EnGuideSlugRoute
+  '/ja/guide/$slug': typeof JaGuideSlugRoute
+  '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
+  '/en/guide': typeof EnGuideIndexRoute
+  '/ja/guide': typeof JaGuideIndexRoute
+  '/zh-tw/guide': typeof ZhTwGuideIndexRoute
   '/api/public/guide-image/$name': typeof ApiPublicGuideImageNameRoute
 }
 export interface FileRoutesById {
@@ -157,6 +205,12 @@ export interface FileRoutesById {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide/': typeof GuideIndexRoute
   '/_authenticated/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/en/guide/$slug': typeof EnGuideSlugRoute
+  '/ja/guide/$slug': typeof JaGuideSlugRoute
+  '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
+  '/en/guide/': typeof EnGuideIndexRoute
+  '/ja/guide/': typeof JaGuideIndexRoute
+  '/zh-tw/guide/': typeof ZhTwGuideIndexRoute
   '/api/public/guide-image/$name': typeof ApiPublicGuideImageNameRoute
 }
 export interface FileRouteTypes {
@@ -176,6 +230,12 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide/'
     | '/reading/$id'
+    | '/en/guide/$slug'
+    | '/ja/guide/$slug'
+    | '/zh-tw/guide/$slug'
+    | '/en/guide/'
+    | '/ja/guide/'
+    | '/zh-tw/guide/'
     | '/api/public/guide-image/$name'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -193,6 +253,12 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide'
     | '/reading/$id'
+    | '/en/guide/$slug'
+    | '/ja/guide/$slug'
+    | '/zh-tw/guide/$slug'
+    | '/en/guide'
+    | '/ja/guide'
+    | '/zh-tw/guide'
     | '/api/public/guide-image/$name'
   id:
     | '__root__'
@@ -211,6 +277,12 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide/'
     | '/_authenticated/reading/$id'
+    | '/en/guide/$slug'
+    | '/ja/guide/$slug'
+    | '/zh-tw/guide/$slug'
+    | '/en/guide/'
+    | '/ja/guide/'
+    | '/zh-tw/guide/'
     | '/api/public/guide-image/$name'
   fileRoutesById: FileRoutesById
 }
@@ -226,6 +298,12 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   GuideSlugRoute: typeof GuideSlugRoute
   GuideIndexRoute: typeof GuideIndexRoute
+  EnGuideSlugRoute: typeof EnGuideSlugRoute
+  JaGuideSlugRoute: typeof JaGuideSlugRoute
+  ZhTwGuideSlugRoute: typeof ZhTwGuideSlugRoute
+  EnGuideIndexRoute: typeof EnGuideIndexRoute
+  JaGuideIndexRoute: typeof JaGuideIndexRoute
+  ZhTwGuideIndexRoute: typeof ZhTwGuideIndexRoute
   ApiPublicGuideImageNameRoute: typeof ApiPublicGuideImageNameRoute
 }
 
@@ -336,6 +414,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReadingIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/en/guide/': {
+      id: '/en/guide/'
+      path: '/en/guide'
+      fullPath: '/en/guide/'
+      preLoaderRoute: typeof EnGuideIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/guide/$slug': {
+      id: '/en/guide/$slug'
+      path: '/en/guide/$slug'
+      fullPath: '/en/guide/$slug'
+      preLoaderRoute: typeof EnGuideSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/guide/': {
+      id: '/ja/guide/'
+      path: '/ja/guide'
+      fullPath: '/ja/guide/'
+      preLoaderRoute: typeof JaGuideIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/guide/$slug': {
+      id: '/ja/guide/$slug'
+      path: '/ja/guide/$slug'
+      fullPath: '/ja/guide/$slug'
+      preLoaderRoute: typeof JaGuideSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zh-tw/guide/': {
+      id: '/zh-tw/guide/'
+      path: '/zh-tw/guide'
+      fullPath: '/zh-tw/guide/'
+      preLoaderRoute: typeof ZhTwGuideIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zh-tw/guide/$slug': {
+      id: '/zh-tw/guide/$slug'
+      path: '/zh-tw/guide/$slug'
+      fullPath: '/zh-tw/guide/$slug'
+      preLoaderRoute: typeof ZhTwGuideSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/guide-image/$name': {
       id: '/api/public/guide-image/$name'
       path: '/api/public/guide-image/$name'
@@ -375,6 +495,12 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   GuideSlugRoute: GuideSlugRoute,
   GuideIndexRoute: GuideIndexRoute,
+  EnGuideSlugRoute: EnGuideSlugRoute,
+  JaGuideSlugRoute: JaGuideSlugRoute,
+  ZhTwGuideSlugRoute: ZhTwGuideSlugRoute,
+  EnGuideIndexRoute: EnGuideIndexRoute,
+  JaGuideIndexRoute: JaGuideIndexRoute,
+  ZhTwGuideIndexRoute: ZhTwGuideIndexRoute,
   ApiPublicGuideImageNameRoute: ApiPublicGuideImageNameRoute,
 }
 export const routeTree = rootRouteImport

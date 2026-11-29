@@ -13,6 +13,13 @@ const LANG_TO_SUFFIX: Record<GuideLang, string> = {
   "zh-TW": "--zh-tw",
 };
 
+const LANG_TO_PREFIX: Record<GuideLang, string> = {
+  ko: "",
+  en: "/en",
+  ja: "/ja",
+  "zh-TW": "/zh-tw",
+};
+
 export function parseGuideSlug(slug: string): { baseSlug: string; postLang: GuideLang } {
   const lower = slug.toLowerCase();
   for (const [suffix, lang] of Object.entries(SUFFIX_TO_LANG)) {
@@ -29,6 +36,15 @@ export function parseGuideSlug(slug: string): { baseSlug: string; postLang: Guid
 export function resolveGuideSlugForLang(slug: string, lang: GuideLang): string {
   const { baseSlug } = parseGuideSlug(slug);
   return `${baseSlug}${LANG_TO_SUFFIX[lang]}`;
+}
+
+export function guideListPathForLang(lang: GuideLang): string {
+  return `${LANG_TO_PREFIX[lang]}/guide`;
+}
+
+export function guidePathForLang(slug: string, lang: GuideLang): string {
+  const { baseSlug } = parseGuideSlug(slug);
+  return `${LANG_TO_PREFIX[lang]}/guide/${baseSlug}`;
 }
 
 export function selectLocalizedGuides<T extends { slug: string; created_at: string }>(
@@ -54,7 +70,7 @@ export function selectLocalizedGuides<T extends { slug: string; created_at: stri
     const bucket = groups.get(baseSlug);
     if (!bucket) continue;
     const picked = bucket[lang] ?? bucket.ko;
-    if (picked) result.push(picked);
+    if (picked) result.push({ ...picked, slug: baseSlug });
   }
   return result;
 }
