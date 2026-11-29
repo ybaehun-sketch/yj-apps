@@ -1,17 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { LanguageSelector, useGuideLang } from "@/lib/guide-lang-context";
+import { guideListPathForLang } from "@/lib/guide-i18n";
 
 const item = "rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-background/40 hover:text-foreground";
 
 export function SiteHeader() {
+  const { lang } = useGuideLang();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/60 backdrop-blur-md">
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 py-2.5">
         <Link to="/" className="font-serif text-lg text-foreground">🌙 꿈소반</Link>
         <div className="flex items-center gap-1">
+          <LanguageSelector />
           <Link to="/" className={item} activeProps={{ className: `${item} text-foreground` }} activeOptions={{ exact: true }}>홈</Link>
           <Link to="/about" className={item} activeProps={{ className: `${item} text-foreground` }}>소개</Link>
-          <Link to="/guide" className={item} activeProps={{ className: `${item} text-foreground` }}>꿈해몽 칼럼</Link>
+          <Link to={guideListPathForLang(lang)} className={item} activeProps={{ className: `${item} text-foreground` }}>꿈해몽 칼럼</Link>
           <Dialog>
             <DialogTrigger className={item}>이용방법</DialogTrigger>
             <DialogContent className="glass max-h-[80vh] overflow-y-auto text-foreground">

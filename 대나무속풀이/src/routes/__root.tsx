@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteNav } from "@/components/site-nav";
 import { LegalFooter } from "@/components/legal-footer";
+import { StoryLangProvider } from "@/lib/story-lang-context";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -130,11 +131,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteNav />
-      <Outlet />
-      {!hideFooter && <LegalFooter />}
-      <Toaster />
+      <StoryLangProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <SiteNav />
+        <Outlet />
+        {!hideFooter && <LegalFooter />}
+        <Toaster />
+      </StoryLangProvider>
     </QueryClientProvider>
   );
 }

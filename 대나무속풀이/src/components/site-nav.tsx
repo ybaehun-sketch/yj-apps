@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { LanguageSelector, useStoryLang } from "@/lib/story-lang-context";
+import { storyListPathForLang } from "@/lib/story-i18n";
 
 const steps = [
   { title: "1. 마음껏 털어놓기", body: "누구에게도 말 못 한 분노, 억울함, 서운함을 입력창에 편하게 적어보세요." },
@@ -10,14 +12,16 @@ const steps = [
 ];
 
 export function SiteNav() {
+  const { lang } = useStoryLang();
   return (
     <nav aria-label="주 메뉴" className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-3 text-sm">
         <Link to="/" className="font-display font-bold text-primary">🎋 대나무숲 속풀이</Link>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <LanguageSelector />
           <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "text-foreground font-semibold" }} className="text-muted-foreground hover:text-foreground">홈</Link>
           <Link to="/about" activeProps={{ className: "text-foreground font-semibold" }} className="text-muted-foreground hover:text-foreground">소개</Link>
-          <Link to="/story" activeProps={{ className: "text-foreground font-semibold" }} className="text-muted-foreground hover:text-foreground">속풀이 칼럼</Link>
+          <Link to={storyListPathForLang(lang)} activeProps={{ className: "text-foreground font-semibold" }} className="text-muted-foreground hover:text-foreground">속풀이 칼럼</Link>
           <Dialog>
             <DialogTrigger className="text-muted-foreground hover:text-foreground">이용방법</DialogTrigger>
             <DialogContent className="max-h-[85vh] overflow-y-auto">

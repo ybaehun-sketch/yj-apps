@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { listGuides } from "@/lib/guides.functions";
-import { selectLocalizedGuides } from "@/lib/guide-i18n";
+import { guideListPathForLang, guidePathForLang, selectLocalizedGuides } from "@/lib/guide-i18n";
+import { useGuideLang } from "@/lib/guide-lang-context";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { DAILY_LIMIT, getUsedToday, recordUse } from "@/lib/daily-limit";
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/")({
     ],
     links: [{ rel: "canonical", href: "https://dreamsoban.app/" }],
   }),
-  loader: async () => selectLocalizedGuides(await listGuides(), "ko").slice(0, 8),
+  loader: async () => await listGuides(),
   component: Index,
 });
 
@@ -43,8 +44,10 @@ function Section({ children, className = "" }: { children: React.ReactNode; clas
 }
 
 function Index() {
+  const { lang } = useGuideLang();
   const interpret = useServerFn(interpretDream);
-  const guides = Route.useLoaderData();
+  const allGuides = Route.useLoaderData();
+  const guides = selectLocalizedGuides(allGuides, lang).slice(0, 8);
 
   const [dream, setDream] = useState("");
   const [loading, setLoading] = useState<"first" | null>(null);
@@ -217,11 +220,11 @@ function Index() {
           <section className="animate-rise">
             <div className="mb-3 flex items-end justify-between">
               <h2 className="font-serif text-xl">📖 자주 찾는 꿈해몽 칼럼</h2>
-              <Link to="/guide" className="text-sm text-muted-foreground hover:text-foreground">전체 보기 →</Link>
+              <Link to={guideListPathForLang(lang)} className="text-sm text-muted-foreground hover:text-foreground">전체 보기 →</Link>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {guides.map((g) => (
-                <Link key={g.slug} to="/guide/$slug" params={{ slug: g.slug }} className="glass rounded-2xl p-4 transition-colors hover:bg-background/40">
+                <Link key={g.slug} to={guidePathForLang(g.slug, lang)} className="glass rounded-2xl p-4 transition-colors hover:bg-background/40">
                   <p className="font-serif leading-snug">{g.title}</p>
                   {g.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{g.description}</p>}
                 </Link>

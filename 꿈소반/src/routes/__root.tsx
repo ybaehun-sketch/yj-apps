@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { SiteHeader } from "@/components/dream/SiteHeader";
 import { Footer } from "@/components/dream/Footer";
+import { GuideLangProvider } from "@/lib/guide-lang-context";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -129,10 +130,12 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteHeader />
-      <Outlet />
-      {!hideFooter && <Footer />}
+      <GuideLangProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <SiteHeader />
+        <Outlet />
+        {!hideFooter && <Footer />}
+      </GuideLangProvider>
     </QueryClientProvider>
   );
 }
