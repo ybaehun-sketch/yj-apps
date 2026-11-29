@@ -35,7 +35,7 @@ const HOWTO_CONTENT = {
   body:
     '1. 슬라이드 설정에서 내 동네(관심 지역)와 관심 키워드를 선택하세요.\n\n' +
     '2. 메인 화면에 내 동네와 전국 공통 혜택이 3~4줄 요약 카드로 자동 정리되어 나타납니다.\n\n' +
-    '3. 설정에서 카드 나열 순서(내 지역 우선·최신순·기한 임박순), 노출 개수, 앱 테마를 자유롭게 바꿀 수 있습니다.\n\n' +
+    '3. 상단 탭에서 [내 동네]와 [전국 공통]을 자유롭게 골라보고, 설정에서 카드 나열 순서(최신순·기한 임박순), 노출 개수, 앱 테마를 바꿀 수 있습니다.\n\n' +
     '4. 마음에 드는 카드를 눌러 상세 내용을 보고 [신청하러 가기]로 공식 페이지에 바로 이동하세요.'
 };
 
@@ -327,11 +327,7 @@ export function SettingsDrawerModal({
                   <Text style={[styles.sectionLabel, isDark && styles.textDark]}>카드 나열 순서</Text>
                   <View style={styles.accordionRight}>
                     <Text style={[styles.accordionSummary, isDark && styles.textMutedDark]}>
-                      {prefs.sortOrder === 'latest'
-                        ? '최신순'
-                        : prefs.sortOrder === 'deadline'
-                          ? '기한 임박순'
-                          : '내 지역 우선'}
+                      {prefs.sortOrder === 'deadline' ? '기한 임박순' : '최신순'}
                     </Text>
                     <Text style={[styles.accordionArrow, isDark && styles.textMutedDark]}>
                       {openSection === 'sort' ? '▴' : '▾'}
@@ -343,16 +339,13 @@ export function SettingsDrawerModal({
                     <View style={styles.chipWrap}>
                       {(
                         [
-                          { key: 'region_keyword_first', label: '내 지역 우선' },
                           { key: 'latest', label: '최신순' },
                           { key: 'deadline', label: '기한 임박순' }
                         ] as Array<{ key: SortOrder; label: string }>
                       ).map((item) => {
                         const active =
                           prefs.sortOrder === item.key ||
-                          (item.key === 'region_keyword_first' &&
-                            ((prefs.sortOrder as string) === 'keyword_first' ||
-                              (prefs.sortOrder as string) === 'region_first'));
+                          (item.key === 'latest' && prefs.sortOrder === 'region_keyword_first');
                         return (
                           <TouchableOpacity
                             key={item.key}
@@ -717,26 +710,27 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: '#dadce0',
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 6
+    borderColor: '#e5e8eb',
+    backgroundColor: '#f2f4f6',
+    borderRadius: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 7
   },
   chipDark: {
     backgroundColor: '#1e222a',
-    borderColor: '#323844'
+    borderColor: '#2e3542'
   },
   chipActive: {
     borderColor: '#1a73e8',
-    backgroundColor: '#e8f0fe'
+    backgroundColor: '#1a73e8'
   },
   chipText: {
     fontSize: 13,
-    color: '#3c4043'
+    fontWeight: '600',
+    color: '#4e5968'
   },
   chipTextActive: {
-    color: '#1a73e8',
+    color: '#ffffff',
     fontWeight: '700'
   },
   inputRow: {

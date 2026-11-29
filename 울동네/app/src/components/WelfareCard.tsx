@@ -240,25 +240,25 @@ const styles = StyleSheet.create({
     zIndex: 50
   },
   card: {
-    backgroundColor: '#fcfbf8',
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#dfe3ea',
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 12,
+    borderColor: '#edf0f5',
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 14,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
     elevation: 2
   },
   cardDark: {
     backgroundColor: '#1e222a',
-    borderColor: '#323844'
+    borderColor: '#2e3542'
   },
   cardCollapsed: {
-    borderRadius: 12,
-    padding: 16
+    borderRadius: 16,
+    padding: 18
   },
   textDark: {
     color: '#f1f3f4'
@@ -278,9 +278,9 @@ const styles = StyleSheet.create({
   },
   regionBadge: {
     backgroundColor: '#e8f0fe',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 8
   },
   regionBadgeText: {
     color: '#1a73e8',
@@ -288,14 +288,15 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   categoryPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
+    backgroundColor: '#f2f4f6',
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 8
   },
   categoryText: {
-    color: '#5f6368',
+    color: '#4e5968',
     fontSize: 12,
-    fontWeight: '700'
+    fontWeight: '600'
   },
   rightActionWrap: {
     marginLeft: 'auto',
@@ -353,12 +354,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#202124',
+    color: '#191f28',
     lineHeight: 25,
     marginBottom: 12
   },
   titleCollapsed: {
     fontSize: 16,
+    color: '#191f28',
     lineHeight: 23,
     marginBottom: 0
   },

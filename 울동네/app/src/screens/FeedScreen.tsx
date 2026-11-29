@@ -5,6 +5,7 @@ import {
   PanResponder,
   Platform,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -36,12 +37,15 @@ type FeedRow =
   | { type: 'post'; post: WelfarePost; isMatch: boolean; matchedKeywords: string[] }
   | { type: 'ad'; key: string };
 
+type FeedScope = 'local' | 'national' | 'all';
+
 export function FeedScreen({
   prefs,
   onUpdatePrefs,
   onSelectPost
 }: FeedScreenProps) {
   const [posts, setPosts] = useState<WelfarePost[]>([]);
+  const [feedScope, setFeedScope] = useState<FeedScope>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
@@ -175,6 +179,11 @@ export function FeedScreen({
         const dday = getDdayLabel(post.deadline_date);
         return !dday?.isExpired;
       })
+      .filter((post) => {
+        if (feedScope === 'local') return prefs.regionCode !== '00000' && post.region_code === prefs.regionCode;
+        if (feedScope === 'national') return post.region_code === '00000';
+        return true;
+      })
       .map((post) => {
         const postTerms = [
           post.category,
@@ -189,22 +198,24 @@ export function FeedScreen({
       .filter((item) => (prefs.keywords.length > 0 ? item.isMatch : true));
 
     const sorted = [...withMatch].sort((a, b) => {
-      if (
-        prefs.sortOrder === 'region_keyword_first' ||
-        (prefs.sortOrder as string) === 'region_first' ||
-        (prefs.sortOrder as string) === 'keyword_first'
-      ) {
+      // 'all' 스코프일 때는 우리 동네 소식을 최상단에 우선 배치
+      if (feedScope === 'all') {
         const aIsLocal = prefs.regionCode !== '00000' && a.post.region_code === prefs.regionCode;
         const bIsLocal = prefs.regionCode !== '00000' && b.post.region_code === prefs.regionCode;
         if (aIsLocal !== bIsLocal) return aIsLocal ? -1 : 1;
-        if (a.isMatch !== b.isMatch) return a.isMatch ? -1 : 1;
-      } else if (prefs.sortOrder === 'deadline') {
+      }
+
+      if (prefs.sortOrder === 'deadline') {
         const da = a.post.deadline_date ? new Date(a.post.deadline_date).getTime() : Number.MAX_SAFE_INTEGER;
         const db = b.post.deadline_date ? new Date(b.post.deadline_date).getTime() : Number.MAX_SAFE_INTEGER;
         if (da !== db) return da - db;
       }
-      const pa = a.post.published_at ? new Date(a.post.published_at).getTime() : 0;
-      const pb = b.post.published_at ? new Date(b.post.published_at).getTime() : 0;
+
+      // 최신순 (published_at || app_published_at || created_at)
+      const paDate = a.post.published_at || (a.post as any).app_published_at || (a.post as any).created_at;
+      const pbDate = b.post.published_at || (b.post as any).app_published_at || (b.post as any).created_at;
+      const pa = paDate ? new Date(paDate).getTime() : 0;
+      const pb = pbDate ? new Date(pbDate).getTime() : 0;
       return pb - pa;
     });
 
@@ -224,17 +235,23 @@ export function FeedScreen({
       }
     });
     return rows;
-  }, [posts, hiddenIdSet, prefs.hideExpired, prefs.sortOrder, prefs.regionCode, prefs.keywords, cardLimit]);
+  }, [posts, hiddenIdSet, prefs.hideExpired, prefs.sortOrder, prefs.regionCode, prefs.keywords, cardLimit, feedScope]);
 
   return (
     <View style={[styles.container, isDark && styles.containerDark]}>
-      {/* 심플 상단 바: 앱 이름 + 설정 버튼 */}
+      {/* 토스·당근 스타일 심플 모던 상단 바 */}
       <View style={[styles.topBar, isDark && styles.topBarDark]}>
         <View style={styles.brandWrap}>
           <Text style={[styles.appTitle, isDark && styles.textDark]}>울동네</Text>
-          <Text style={[styles.regionTag, isDark && styles.regionTagDark]}>
-            {prefs.regionSigungu}
-          </Text>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setDrawerOpen(true)}
+            style={[styles.regionTag, isDark && styles.regionTagDark]}
+          >
+            <Text style={[styles.regionTagText, isDark && styles.regionTagTextDark]}>
+              {prefs.regionSigungu} ▾
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.topActions}>
@@ -245,6 +262,100 @@ export function FeedScreen({
             <Text style={[styles.settingsBtnText, isDark && styles.textDark]}>설정</Text>
           </TouchableOpacity>
         </View>
+      </View>
+
+      {/* 상단 3단 세그먼트 캡슐 알약 탭 ([우리 동네] / [전국 공통] / [전체]) */}
+      <View style={[styles.scopeHeaderWrap, isDark && styles.scopeHeaderWrapDark]}>
+        <View style={[styles.scopeTabContainer, isDark && styles.scopeTabContainerDark]}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setFeedScope('local')}
+            style={[
+              styles.scopeTabBtn,
+              feedScope === 'local' && styles.scopeTabBtnActive,
+              isDark && feedScope === 'local' && styles.scopeTabBtnActiveDark
+            ]}
+          >
+            <Text
+              style={[
+                styles.scopeTabText,
+                feedScope === 'local' && styles.scopeTabTextActive,
+                isDark && feedScope !== 'local' && styles.textMutedDark
+              ]}
+              numberOfLines={1}
+            >
+              내 동네 ({prefs.regionSigungu})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setFeedScope('national')}
+            style={[
+              styles.scopeTabBtn,
+              feedScope === 'national' && styles.scopeTabBtnActive,
+              isDark && feedScope === 'national' && styles.scopeTabBtnActiveDark
+            ]}
+          >
+            <Text
+              style={[
+                styles.scopeTabText,
+                feedScope === 'national' && styles.scopeTabTextActive,
+                isDark && feedScope !== 'national' && styles.textMutedDark
+              ]}
+              numberOfLines={1}
+            >
+              전국 공통
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setFeedScope('all')}
+            style={[
+              styles.scopeTabBtn,
+              feedScope === 'all' && styles.scopeTabBtnActive,
+              isDark && feedScope === 'all' && styles.scopeTabBtnActiveDark
+            ]}
+          >
+            <Text
+              style={[
+                styles.scopeTabText,
+                feedScope === 'all' && styles.scopeTabTextActive,
+                isDark && feedScope !== 'all' && styles.textMutedDark
+              ]}
+              numberOfLines={1}
+            >
+              전체
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 가로 슬림 키워드 칩 바 */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.keywordScrollContent}
+          style={styles.keywordScrollView}
+        >
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setDrawerOpen(true)}
+            style={[styles.keywordEditPill, isDark && styles.keywordEditPillDark]}
+          >
+            <Text style={[styles.keywordEditText, isDark && styles.textMutedDark]}>
+              관심분야 ⚙
+            </Text>
+          </TouchableOpacity>
+
+          {prefs.keywords.map((kw) => (
+            <View key={kw} style={[styles.keywordPill, isDark && styles.keywordPillDark]}>
+              <Text style={[styles.keywordPillText, isDark && styles.textDark]}>
+                #{kw}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
       </View>
 
       {loading ? (
@@ -279,62 +390,7 @@ export function FeedScreen({
                 </View>
               );
             }}
-            ListHeaderComponent={
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setDrawerOpen(true)}
-                style={[styles.selectionBox, isDark && styles.selectionBoxDark]}
-              >
-                <View style={styles.selectionHeader}>
-                  <View style={styles.selectionRegionRow}>
-                    <Text style={[styles.selectionLabel, isDark && styles.textMutedDark]}>
-                      내 동네
-                    </Text>
-                    <View style={[styles.selectionRegionBadge, isDark && styles.selectionRegionBadgeDark]}>
-                      <Text
-                        style={[
-                          styles.selectionRegionText,
-                          prefs.largeText && styles.selectionTextLarge,
-                          isDark && styles.selectionRegionTextDark
-                        ]}
-                      >
-                        {prefs.regionSido} {prefs.regionSigungu}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.selectionEditHint, isDark && styles.textMutedDark]}>
-                    변경 ›
-                  </Text>
-                </View>
-
-                <View style={styles.selectionKeywordsRow}>
-                  <Text style={[styles.selectionLabel, isDark && styles.textMutedDark]}>
-                    관심 키워드
-                  </Text>
-                  <View style={styles.keywordChipList}>
-                    {prefs.keywords.length > 0 ? (
-                      prefs.keywords.map((kw) => (
-                        <View key={kw} style={[styles.keywordChip, isDark && styles.keywordChipDark]}>
-                          <Text
-                            style={[
-                              styles.keywordChipText,
-                              prefs.largeText && styles.selectionTextLarge,
-                              isDark && styles.textDark
-                            ]}
-                          >
-                            #{kw}
-                          </Text>
-                        </View>
-                      ))
-                    ) : (
-                      <Text style={[styles.emptyKeywordText, isDark && styles.textMutedDark]}>
-                        전체 공고 (눌러서 키워드 추가)
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
-            }
+            ListHeaderComponent={<View style={{ height: 4 }} />}
             onScroll={(e) => {
               scrollOffsetY.current = e.nativeEvent.contentOffset.y;
               if (openMenuPostId) setOpenMenuPostId(null);
@@ -438,24 +494,22 @@ export function FeedScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#eff2f6'
+    backgroundColor: '#f4f5f8'
   },
   containerDark: {
-    backgroundColor: '#12151b'
+    backgroundColor: '#12151c'
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e3e7ed'
+    paddingTop: 12,
+    paddingBottom: 10,
+    backgroundColor: '#ffffff'
   },
   topBarDark: {
-    backgroundColor: '#171b23',
-    borderBottomColor: '#2d323e'
+    backgroundColor: '#171b23'
   },
   brandWrap: {
     flexDirection: 'row',
@@ -463,43 +517,133 @@ const styles = StyleSheet.create({
     gap: 8
   },
   appTitle: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '800',
-    color: '#202124'
+    color: '#191f28',
+    letterSpacing: -0.5
   },
   regionTag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1a73e8',
-    backgroundColor: '#e8f0fe',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10
+    backgroundColor: '#f2f4f6',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8
   },
   regionTagDark: {
-    backgroundColor: '#1e2b42',
+    backgroundColor: '#1e2430'
+  },
+  regionTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1a73e8'
+  },
+  regionTagTextDark: {
     color: '#8ab4f8'
   },
   settingsBtn: {
-    borderWidth: 1,
-    borderColor: '#dadce0',
+    backgroundColor: '#f2f4f6',
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7
+    paddingHorizontal: 11,
+    paddingVertical: 5.5
   },
   settingsBtnDark: {
-    borderColor: '#323844',
-    backgroundColor: '#1e222a'
+    backgroundColor: '#1e2430'
   },
   settingsBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#202124'
+    color: '#4e5968'
   },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
+  },
+  scopeHeaderWrap: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#edf0f5'
+  },
+  scopeHeaderWrapDark: {
+    backgroundColor: '#171b23',
+    borderBottomColor: '#252a36'
+  },
+  scopeTabContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#f2f4f6',
+    borderRadius: 12,
+    padding: 3,
+    gap: 3
+  },
+  scopeTabContainerDark: {
+    backgroundColor: '#12151c'
+  },
+  scopeTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9
+  },
+  scopeTabBtnActive: {
+    backgroundColor: '#1a73e8',
+    shadowColor: '#1a73e8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  scopeTabBtnActiveDark: {
+    backgroundColor: '#1a73e8'
+  },
+  scopeTabBtnDark: {
+    backgroundColor: 'transparent'
+  },
+  scopeTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#4e5968'
+  },
+  scopeTabTextActive: {
+    color: '#ffffff',
+    fontWeight: '700'
+  },
+  keywordScrollView: {
+    marginTop: 8
+  },
+  keywordScrollContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  keywordEditPill: {
+    backgroundColor: '#f2f4f6',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999
+  },
+  keywordEditPillDark: {
+    backgroundColor: '#1f2533'
+  },
+  keywordEditText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6b7684'
+  },
+  keywordPill: {
+    backgroundColor: '#f2f4f6',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999
+  },
+  keywordPillDark: {
+    backgroundColor: '#1f2533'
+  },
+  keywordPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#4e5968'
   },
   feedWrap: {
     flex: 1
@@ -529,111 +673,29 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 24
   },
-  selectionBox: {
-    backgroundColor: '#eef4ff',
-    borderWidth: 1,
-    borderColor: '#cfe0fc',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    gap: 10
-  },
-  selectionBoxDark: {
-    backgroundColor: '#1a2230',
-    borderColor: '#2d3544'
-  },
-  selectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  selectionRegionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  selectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5f6368'
-  },
-  selectionRegionBadge: {
-    backgroundColor: '#e8f0fe',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 6
-  },
-  selectionRegionBadgeDark: {
-    backgroundColor: '#233554'
-  },
-  selectionRegionText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1a73e8'
-  },
-  selectionRegionTextDark: {
-    color: '#8ab4f8'
-  },
-  selectionEditHint: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5f6368'
-  },
-  selectionKeywordsRow: {
-    gap: 6
-  },
-  keywordChipList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6
-  },
-  keywordChip: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#dadce0',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4
-  },
-  keywordChipDark: {
-    backgroundColor: '#232833',
-    borderColor: '#363d4d'
-  },
-  keywordChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#3c4043'
-  },
-  selectionTextLarge: {
-    fontSize: 14
-  },
-  emptyKeywordText: {
-    fontSize: 12,
-    color: '#5f6368'
-  },
   emptyBox: {
     paddingVertical: 60,
     alignItems: 'center'
   },
   emptyText: {
     fontSize: 15,
-    color: '#5f6368'
+    color: '#6b7684'
   },
   bottomNotice: {
     borderTopWidth: 1,
-    borderTopColor: '#e3e7ed',
-    backgroundColor: '#eef1f5',
+    borderTopColor: '#edf0f5',
+    backgroundColor: '#ffffff',
     paddingHorizontal: 14,
     paddingVertical: 8,
     alignItems: 'center'
   },
   bottomNoticeDark: {
-    borderTopColor: '#2d323e',
+    borderTopColor: '#252a36',
     backgroundColor: '#161920'
   },
   bottomNoticeText: {
     fontSize: 11,
-    color: '#5f6368',
+    color: '#8b95a1',
     textAlign: 'center'
   },
   textDark: {
@@ -646,7 +708,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 52,
     alignSelf: 'center',
-    backgroundColor: 'rgba(32, 33, 36, 0.9)',
+    backgroundColor: 'rgba(25, 31, 40, 0.92)',
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 20,

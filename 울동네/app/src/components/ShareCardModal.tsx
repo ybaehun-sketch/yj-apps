@@ -10,11 +10,13 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import Constants from 'expo-constants';
 import { parseSummaryRows } from '../screens/DetailScreen';
 import type { WelfarePost } from '../types/welfare';
 import { getDdayLabel } from './WelfareCard';
 
-const WEB_BASE_URL = (process.env.EXPO_PUBLIC_WEB_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
+const WEB_BASE_URL = (extra.webBlogBaseUrl || process.env.EXPO_PUBLIC_WEB_URL || 'https://wooldongne.com').replace(/\/+$/, '');
 
 interface ShareCardModalProps {
   visible: boolean;

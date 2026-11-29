@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
@@ -15,17 +15,18 @@ const AD_UNIT_ID = __DEV__ ? TestIds.BANNER : (REAL_BANNER_ID || TestIds.BANNER)
 
 /**
  * 피드 카드 사이에 자연스럽게 노출되는 구글 애드몹 배너 카드 컴포넌트
+ * - React.memo 적용 및 고정 높이 보장으로 카드 리스트 덜컹거림(레이아웃 시프트) 원천 방지
  */
-export function NativeAdCard({ isDark = false }: NativeAdCardProps) {
+export const NativeAdCard = memo(function NativeAdCard({ isDark = false }: NativeAdCardProps) {
   const [canRender, setCanRender] = useState(false);
   const [adFailed, setAdFailed] = useState(false);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    // 앱 시작 시 광고 초기화 완료 후 렌더링되도록 0.5초 안전 딜레이 적용
+    // 앱 시작 시 광고 초기화 완료 후 렌더링되도록 0.3초 안전 딜레이 적용
     const timer = setTimeout(() => {
       setCanRender(true);
-    }, 500);
+    }, 300);
     return () => clearTimeout(timer);
   }, []);
 
@@ -50,25 +51,29 @@ export function NativeAdCard({ isDark = false }: NativeAdCardProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
-    borderRadius: 12,
+    marginVertical: 10,
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#e8eaed'
+    backgroundColor: '#ffffff',
+    minHeight: 68,
+    // 은은한 소프트 섀도우로 아래 카드들과 조화 유지
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1
   },
   containerDark: {
-    backgroundColor: '#1e222a',
-    borderColor: '#323844'
+    backgroundColor: '#1e222a'
   },
   adWrapper: {
-    minHeight: 50,
+    minHeight: 60,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%'
