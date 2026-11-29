@@ -11,6 +11,7 @@ import {
 } from './nodeRunner';
 import {
   cleanupOldWelfarePosts,
+  checkRecentPatrolCompleted,
   fetchKoreanRelayTargets,
   fetchOldestActiveTargets,
   recordPatrolBriefing,
@@ -19,10 +20,16 @@ import {
 } from './supabase';
 import type { CrawlTarget, Env } from './types';
 
-function parseCliArgs(argv: string[]): { sigungu?: string; finalizeBlog?: boolean; koreanRelay: boolean } {
+function parseCliArgs(argv: string[]): {
+  sigungu?: string;
+  finalizeBlog?: boolean;
+  koreanRelay: boolean;
+  force: boolean;
+} {
   let sigungu: string | undefined;
   let finalizeBlog: boolean | undefined;
   let koreanRelay = false;
+  let force = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -36,10 +43,12 @@ function parseCliArgs(argv: string[]): { sigungu?: string; finalizeBlog?: boolea
       finalizeBlog = false;
     } else if (arg === '--korean-relay') {
       koreanRelay = true;
+    } else if (arg === '--force') {
+      force = true;
     }
   }
 
-  return { sigungu, finalizeBlog, koreanRelay };
+  return { sigungu, finalizeBlog, koreanRelay, force };
 }
 
 function isKstAfternoonBlogWindow(date = new Date()): boolean {
@@ -109,7 +118,25 @@ async function main(): Promise<void> {
     throw new Error('필수 환경 변수(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY)가 없습니다.');
   }
 
-  const { sigungu, finalizeBlog: cliFinalize, koreanRelay } = parseCliArgs(process.argv.slice(2));
+  const { sigungu, finalizeBlog: cliFinalize, koreanRelay, force } = parseCliArgs(process.argv.slice(2));
+
+  // 다른 컴퓨터(회사/집)에서 이미 최근에 순찰을 마쳤는지 확인하여 중복 실행 및 리소스/비용 낭비 방지
+  if (!force && !sigungu) {
+    const recent = await checkRecentPatrolCompleted(env, {
+      patrolType: koreanRelay ? 'reserve' : 'main',
+      maxAgeMinutes: 45
+    });
+    if (recent.completed && recent.row) {
+      console.log(
+        `[울동네 순찰 자동 건너뛰기] 약 ${recent.elapsedMinutes}분 전에 다른 컴퓨터(기지)에서 이번 회차 순찰이 이미 완료되었습니다.\n` +
+        `  - 순찰 회차: ${recent.row.patrol_date} (${recent.row.slot})\n` +
+        `  - 점검 기관: ${recent.row.checked_count}곳 (새글: ${recent.row.created_posts}건)\n` +
+        `  - 중복 실행 및 비용 절약을 위해 이번 회차는 안전하게 종료합니다. (수동 강제 실행 시: --force)`
+      );
+      return;
+    }
+  }
+
   const shouldFinalizeBlog = koreanRelay ? false : (cliFinalize ?? isKstAfternoonBlogWindow());
   const maxNewPosts = Number(env.MAX_NEW_POSTS_PER_TARGET || '5');
   const roundStartedAt = new Date().toISOString();

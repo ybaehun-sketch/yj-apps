@@ -444,3 +444,79 @@ export async function recordPatrolBriefing(
     console.warn('[순찰 브리핑 기록 실패 - 순찰 흐름은 계속 진행]:', err);
   }
 }
+
+export interface RecentPatrolCheckResult {
+  completed: boolean;
+  elapsedMinutes?: number;
+  row?: {
+    patrol_date: string;
+    slot: string;
+    checked_count: number;
+    success_count: number;
+    created_posts: number;
+    updated_at: string;
+  };
+}
+
+/**
+ * 최근 N분 이내에 해당 회차(슬롯)의 순찰이 이미 다른 기기(회사/집 등)에서 완료되었는지 확인
+ */
+export async function checkRecentPatrolCompleted(
+  env: Env,
+  options: {
+    patrolType: 'main' | 'reserve';
+    maxAgeMinutes?: number;
+  }
+): Promise<RecentPatrolCheckResult> {
+  try {
+    const maxAge = options.maxAgeMinutes ?? 45;
+    const now = new Date();
+    const { patrolDate, slot } = resolveKstPatrolSlot(now.toISOString());
+
+    const selectUrl =
+      `${env.SUPABASE_URL}/rest/v1/uldongne_patrol_briefings` +
+      `?patrol_date=eq.${patrolDate}&slot=eq.${slot}&patrol_type=eq.${options.patrolType}&limit=1`;
+
+    const res = await fetch(selectUrl, { headers: getHeaders(env) });
+    if (!res.ok) {
+      return { completed: false };
+    }
+
+    const rows = (await res.json()) as Array<{
+      patrol_date: string;
+      slot: string;
+      checked_count: number;
+      success_count: number;
+      created_posts: number;
+      updated_at: string;
+    }>;
+
+    if (!rows || rows.length === 0) {
+      return { completed: false };
+    }
+
+    const row = rows[0];
+    if ((row.checked_count ?? 0) <= 0) {
+      return { completed: false };
+    }
+
+    const updatedAtMs = new Date(row.updated_at).getTime();
+    if (Number.isNaN(updatedAtMs)) {
+      return { completed: false };
+    }
+
+    const diffMinutes = Math.floor((now.getTime() - updatedAtMs) / (1000 * 60));
+    if (diffMinutes >= 0 && diffMinutes <= maxAge) {
+      return {
+        completed: true,
+        elapsedMinutes: diffMinutes,
+        row
+      };
+    }
+
+    return { completed: false };
+  } catch (err) {
+    console.warn('[최근 순찰 이력 확인 실패 - 순찰 계속 진행]:', err);
+    return { completed: false };
+  }
+}
