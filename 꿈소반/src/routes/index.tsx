@@ -6,8 +6,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { DAILY_LIMIT, getUsedToday, recordUse } from "@/lib/daily-limit";
 import { toast } from "sonner";
-import { Loader2, ExternalLink } from "lucide-react";
+import { Loader2, ExternalLink, Share2, Copy, Download } from "lucide-react";
+import { toPng } from "html-to-image";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Toaster } from "@/components/ui/sonner";
 import { interpretDream, type FirstReading } from "@/lib/dream.functions";
@@ -15,8 +17,7 @@ import { sfx } from "@/lib/sfx";
 import { StarField } from "@/components/dream/StarField";
 import { AdModal } from "@/components/dream/AdModal";
 import { EnergyGauge } from "@/components/dream/EnergyGauge";
-import { TalismanCard } from "@/components/dream/TalismanCard";
-import { LottoScratch } from "@/components/dream/LottoScratch";
+import { LottoScratch, formatLottoText, pickLottoForLang, type LottoPick } from "@/components/dream/LottoScratch";
 
 const TITLE = "꿈소반 — AI 심층 꿈풀이 · 무의식이 보낸 꿈의 암호 해독";
 const DESC = "회원가입 없이 100% 무료·익명. 전통 해몽과 현대 심리학으로 어젯밤 꿈을 풀고, 부적과 위트 있는 한 줄 처방까지.";
@@ -39,6 +40,16 @@ export const Route = createFileRoute("/")({
 
 const TAROT_URL = "https://teacuptarot.com";
 
+const SNS_IDS = [
+  { id: "instagram", icon: "📸" },
+  { id: "kakao", icon: "💬" },
+  { id: "x", icon: "✖️" },
+  { id: "facebook", icon: "📘" },
+  { id: "threads", icon: "🧵" },
+  { id: "band", icon: "🟢" },
+  { id: "copy", icon: "🔗" },
+] as const;
+
 function Section({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <section className={`glass animate-rise rounded-3xl p-5 sm:p-7 ${className}`}>{children}</section>;
 }
@@ -58,12 +69,17 @@ function Index() {
   const [gaugeDone, setGaugeDone] = useState(false);
   const [ad, setAd] = useState<null | "reward">(null);
   const [reward, setReward] = useState(false);
+  const [lottoPick, setLottoPick] = useState<LottoPick>(() => pickLottoForLang(lang));
+  const [lottoRevealed, setLottoRevealed] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [used, setUsed] = useState(0);
   useEffect(() => { setUsed(getUsedToday()); }, []);
+  useEffect(() => { setLottoPick(pickLottoForLang(lang)); }, [lang]);
   const exhausted = used >= DAILY_LIMIT;
   const firstRef = useRef<HTMLDivElement>(null);
+  const energyCardRef = useRef<HTMLDivElement>(null);
 
-  // Energy is fixed by the first reading so the reward type never flips later.
   const energy = first?.energy ?? 0;
   const isLucky = energy >= 70;
 
@@ -74,7 +90,8 @@ function Index() {
     if (getUsedToday() >= DAILY_LIMIT) { setUsed(DAILY_LIMIT); return; }
     if (dream.trim().length < 5) { toast(t.toastMoreDream); return; }
     setLoading("first");
-    setFirst(null); setGaugeOn(false); setGaugeDone(false); setReward(false);
+    setFirst(null); setGaugeOn(false); setGaugeDone(false); setReward(false); setLottoRevealed(false);
+    setLottoPick(pickLottoForLang(lang));
     try {
       const r = await interpret({ data: { dream, lang } });
       setUsed(recordUse());
@@ -87,6 +104,86 @@ function Index() {
     } finally {
       setLoading(null);
     }
+  }
+
+  async function makePng() {
+    if (!energyCardRef.current) return null;
+    if (!lottoRevealed) {
+      setLottoRevealed(true);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    await document.fonts.ready;
+    return toPng(energyCardRef.current, {
+      pixelRatio: 3,
+      cacheBust: true,
+      backgroundColor: "#14102b",
+      style: { margin: "0" },
+    });
+  }
+
+  async function downloadImg() {
+    const url = await makePng();
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = t.lottoDownloadName;
+    a.click();
+  }
+
+  async function copyImg() {
+    try {
+      const url = await makePng();
+      if (!url) return;
+      const blob = await (await fetch(url)).blob();
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      toast(t.toastImgCopied);
+    } catch {
+      toast(t.toastImgCopyFail);
+    }
+  }
+
+  async function shareTo(snsId: (typeof SNS_IDS)[number]["id"], label: string) {
+    const site = window.location.origin;
+    const msg = t.shareMsg(formatLottoText(lottoPick));
+    const url = await makePng();
+    if (!url) return;
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], t.lottoDownloadName, { type: "image/png" });
+    if (snsId !== "copy" && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: t.shareNativeTitle, text: `${msg} ${site}` });
+        setShareOpen(false);
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    if (snsId === "copy") {
+      await navigator.clipboard.writeText(`${msg} ${site}`);
+      toast(t.toastLinkCopied);
+      setShareOpen(false);
+      return;
+    }
+    await downloadImg();
+    const e = encodeURIComponent;
+    const links: Record<string, string> = {
+      x: `https://twitter.com/intent/tweet?text=${e(msg)}&url=${e(site)}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${e(site)}`,
+      threads: `https://www.threads.net/intent/post?text=${e(`${msg} ${site}`)}`,
+      band: `https://band.us/plugin/share?body=${e(`${msg} ${site}`)}&route=${e(site)}`,
+      kakao: `https://story.kakao.com/share?url=${e(site)}`,
+      instagram: "https://www.instagram.com/",
+    };
+    window.open(links[snsId], "_blank", "noopener,noreferrer");
+    toast(t.toastSavedToSns(label));
+    setShareOpen(false);
+  }
+
+  async function exportImage(action: () => Promise<void>) {
+    if (exporting) return;
+    setExporting(true);
+    try { await action(); } catch { toast(t.toastImgFail); }
+    finally { setExporting(false); }
   }
 
   const midZone = energy > 40 && energy < 70;
@@ -168,27 +265,65 @@ function Index() {
         {gaugeOn && (
           <Section>
             <div id="gauge" className="scroll-mt-6">
-              <h2 className="mb-4 text-center font-serif text-2xl">{t.gaugeTitle}</h2>
-              <EnergyGauge value={energy} onSettled={() => { setGaugeDone(true); sfx.chime(); }} />
-              {gaugeDone && (
-                <div className="animate-rise mt-6 text-center">
-                  {isLucky ? (
-                    <p className="font-serif text-xl leading-relaxed">🔥 <b className="text-lucky">{t.luckyLine1}</b><br />{t.luckyLine2}</p>
-                  ) : (
-                    <p className="font-serif text-xl leading-relaxed">🌪️ {midZone ? t.midLine : <b className="text-calm">{t.lowLine}</b>}<br />{t.lowLine2}</p>
-                  )}
-                  {!reward ? (
-                    <Button onClick={() => { sfx.tap(); setAd("reward"); }} className="mt-5 h-13 rounded-full bg-moon-gradient px-7 py-3 text-base text-primary-foreground shadow-glow">
-                      {isLucky ? t.btnLotto : t.btnTalisman}
-                    </Button>
-                  ) : (
-                    <div className="mt-6">
-                      {isLucky ? <LottoScratch /> : <TalismanCard keywords={first?.keywords ?? []} quip={first?.talisman ?? null} />}
-                      <p className="mt-3 text-sm text-muted-foreground">
-                        {isLucky ? t.shareHintLucky : t.shareHintTalisman}
-                      </p>
-                    </div>
-                  )}
+              <div ref={energyCardRef} className="rounded-2xl p-2 sm:p-3">
+                <h2 className="mb-4 text-center font-serif text-2xl">{t.gaugeTitle}</h2>
+                <EnergyGauge value={energy} onSettled={() => { setGaugeDone(true); sfx.chime(); }} />
+                {gaugeDone && (
+                  <div className="animate-rise mt-6 text-center">
+                    {isLucky ? (
+                      <p className="font-serif text-xl leading-relaxed">🔥 <b className="text-lucky">{t.luckyLine1}</b><br />{t.luckyLine2}</p>
+                    ) : midZone ? (
+                      <p className="font-serif text-xl leading-relaxed">✨ {t.midLine}<br />{t.midLine2}</p>
+                    ) : (
+                      <p className="font-serif text-xl leading-relaxed">🌪️ <b className="text-calm">{t.lowLine}</b><br />{t.lowLine2}</p>
+                    )}
+                    {!reward ? (
+                      <Button onClick={() => { sfx.tap(); setAd("reward"); }} className="mt-5 h-13 rounded-full bg-moon-gradient px-7 py-3 text-base text-primary-foreground shadow-glow">
+                        {t.btnLotto}
+                      </Button>
+                    ) : (
+                      <div className="mt-6">
+                        <LottoScratch
+                          pick={lottoPick}
+                          revealed={lottoRevealed}
+                          onReveal={() => setLottoRevealed(true)}
+                        />
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          {t.shareHintLucky}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              {gaugeDone && reward && (
+                <div className="mt-5 grid grid-cols-3 gap-2">
+                  <Button
+                    disabled={exporting}
+                    onClick={() => setShareOpen(true)}
+                    className="h-auto flex-col bg-moon-gradient px-1 py-3 text-primary-foreground shadow-glow hover:opacity-90 sm:flex-row"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    {t.btnShare}
+                  </Button>
+                  <Button
+                    disabled={exporting}
+                    variant="outline"
+                    onClick={() => exportImage(copyImg)}
+                    className="h-auto flex-col px-1 py-3 sm:flex-row"
+                  >
+                    <Copy className="h-4 w-4" />
+                    {t.btnCopyImg}
+                  </Button>
+                  <Button
+                    disabled={exporting}
+                    variant="outline"
+                    onClick={() => exportImage(downloadImg)}
+                    className="h-auto flex-col px-1 py-3 sm:flex-row"
+                  >
+                    <Download className="h-4 w-4" />
+                    {t.btnSave}
+                  </Button>
                 </div>
               )}
             </div>
@@ -268,9 +403,27 @@ function Index() {
           </dl>
         </Section>
       </main>
+      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-serif">{t.shareDialogTitle}</DialogTitle>
+            <DialogDescription>{t.shareDialogDesc}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-3 gap-2">
+            {SNS_IDS.map((s) => {
+              const label = t.snsLabels[s.id];
+              return (
+                <Button key={s.id} variant="outline" disabled={exporting} onClick={() => exportImage(() => shareTo(s.id, label))} className="h-auto flex-col gap-1 py-3 text-xs">
+                  <span className="text-2xl" aria-hidden>{s.icon}</span>{label}
+                </Button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
       <AdModal
         open={ad === "reward"}
-        message={isLucky ? t.adLuckyMsg : t.adTalismanMsg}
+        message={t.adLuckyMsg}
         onDone={() => { setAd(null); setReward(true); sfx.reward(); setTimeout(() => document.getElementById("gauge")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200); }}
       />
     </div>
