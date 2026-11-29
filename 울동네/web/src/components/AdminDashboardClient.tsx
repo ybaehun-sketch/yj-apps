@@ -127,7 +127,7 @@ export function AdminDashboardClient({
   async function handleManualFullPatrol() {
     if (manualPatrolRunning) return;
     setManualPatrolRunning(true);
-    setToast('전체 순찰(340곳)을 시작했습니다. 완료까지 1~2분 정도 걸립니다...');
+    setToast(`전체 순찰(${targets.length}곳)을 시작했습니다. 완료까지 1~2분 정도 걸립니다...`);
     try {
       const res = await fetch('/api/admin/patrol-full', { method: 'POST' });
       const data = (await res.json().catch(() => ({}))) as {
