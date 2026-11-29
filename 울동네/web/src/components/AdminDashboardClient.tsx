@@ -104,9 +104,9 @@ export function AdminDashboardClient({
         </div>
         {post.keywords && post.keywords.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {post.keywords.map((kw) => (
+            {Array.from(new Set(post.keywords)).map((kw, kwIdx) => (
               <span
-                key={kw}
+                key={`${kw}-${kwIdx}`}
                 className="rounded-full border border-[#dadce0] bg-white px-2 py-0.5 text-[11px] text-[#5f6368]"
               >
                 #{kw}
