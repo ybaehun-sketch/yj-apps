@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { storiesQuery } from "@/lib/stories-query";
+import { selectLocalizedStories } from "@/lib/story-i18n";
 
 export function LatestStories() {
   const { data = [] } = useQuery(storiesQuery);
-  const items = data.slice(0, 8);
+  const items = selectLocalizedStories(data, "ko").slice(0, 8);
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="latest-stories" className="flex flex-col gap-4">

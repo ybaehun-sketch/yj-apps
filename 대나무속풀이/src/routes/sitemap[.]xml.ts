@@ -44,13 +44,31 @@ export const Route = createFileRoute("/sitemap.xml")({
             if (error) throw error;
             if (!data || data.length === 0) break;
             for (const row of data) {
+              const lower = row.slug.toLowerCase();
+              const isEn = lower.endsWith("--en");
+              const isJa = lower.endsWith("--ja");
+              const isZhTw = lower.endsWith("--zh-tw");
+              const baseSlug = isEn
+                ? row.slug.slice(0, -4)
+                : isJa
+                  ? row.slug.slice(0, -4)
+                  : isZhTw
+                    ? row.slug.slice(0, -7)
+                    : row.slug;
+              const targetTo = isEn
+                ? "/en/story/$slug"
+                : isJa
+                  ? "/ja/story/$slug"
+                  : isZhTw
+                    ? "/zh-tw/story/$slug"
+                    : "/story/$slug";
               const location = router.buildLocation({
-                to: "/story/$slug",
-                params: { slug: row.slug },
+                to: targetTo,
+                params: { slug: baseSlug },
                 search: () => ({}),
                 hash: "",
               });
-              const path = sitemapPathForLocation(router, location, routeId);
+              const path = sitemapPathForLocation(router, location, targetTo);
               if (path) entries.push({ path, lastmod: row.updated_at ?? undefined });
             }
             offset += data.length;

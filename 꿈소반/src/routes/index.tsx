@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { listGuides } from "@/lib/guides.functions";
+import { selectLocalizedGuides } from "@/lib/guide-i18n";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { DAILY_LIMIT, getUsedToday, recordUse } from "@/lib/daily-limit";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/")({
     ],
     links: [{ rel: "canonical", href: "https://dreamsoban.app/" }],
   }),
-  loader: async () => (await listGuides()).slice(0, 8),
+  loader: async () => selectLocalizedGuides(await listGuides(), "ko").slice(0, 8),
   component: Index,
 });
 

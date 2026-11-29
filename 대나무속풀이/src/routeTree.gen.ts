@@ -20,6 +20,12 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as StoryIndexRouteImport } from './routes/story.index'
 import { Route as StorySlugRouteImport } from './routes/story.$slug'
+import { Route as EnStoryIndexRouteImport } from './routes/en.story.index'
+import { Route as EnStorySlugRouteImport } from './routes/en.story.$slug'
+import { Route as JaStoryIndexRouteImport } from './routes/ja.story.index'
+import { Route as JaStorySlugRouteImport } from './routes/ja.story.$slug'
+import { Route as ZhTwStoryIndexRouteImport } from './routes/zh-tw.story.index'
+import { Route as ZhTwStorySlugRouteImport } from './routes/zh-tw.story.$slug'
 import { Route as ApiPublicStoryImageNameRouteImport } from './routes/api/public/story-image.$name'
 
 const IndexRoute = IndexRouteImport.update({
@@ -76,6 +82,36 @@ const StorySlugRoute = StorySlugRouteImport.update({
   path: '/story/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnStoryIndexRoute = EnStoryIndexRouteImport.update({
+  id: '/en/story/',
+  path: '/en/story/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnStorySlugRoute = EnStorySlugRouteImport.update({
+  id: '/en/story/$slug',
+  path: '/en/story/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaStoryIndexRoute = JaStoryIndexRouteImport.update({
+  id: '/ja/story/',
+  path: '/ja/story/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaStorySlugRoute = JaStorySlugRouteImport.update({
+  id: '/ja/story/$slug',
+  path: '/ja/story/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZhTwStoryIndexRoute = ZhTwStoryIndexRouteImport.update({
+  id: '/zh-tw/story/',
+  path: '/zh-tw/story/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZhTwStorySlugRoute = ZhTwStorySlugRouteImport.update({
+  id: '/zh-tw/story/$slug',
+  path: '/zh-tw/story/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStoryImageNameRoute = ApiPublicStoryImageNameRouteImport.update({
   id: '/api/public/story-image/$name',
   path: '/api/public/story-image/$name',
@@ -93,6 +129,12 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/story/$slug': typeof StorySlugRoute
   '/story/': typeof StoryIndexRoute
+  '/en/story/$slug': typeof EnStorySlugRoute
+  '/ja/story/$slug': typeof JaStorySlugRoute
+  '/zh-tw/story/$slug': typeof ZhTwStorySlugRoute
+  '/en/story/': typeof EnStoryIndexRoute
+  '/ja/story/': typeof JaStoryIndexRoute
+  '/zh-tw/story/': typeof ZhTwStoryIndexRoute
   '/api/public/story-image/$name': typeof ApiPublicStoryImageNameRoute
 }
 export interface FileRoutesByTo {
@@ -106,6 +148,12 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/story/$slug': typeof StorySlugRoute
   '/story': typeof StoryIndexRoute
+  '/en/story/$slug': typeof EnStorySlugRoute
+  '/ja/story/$slug': typeof JaStorySlugRoute
+  '/zh-tw/story/$slug': typeof ZhTwStorySlugRoute
+  '/en/story': typeof EnStoryIndexRoute
+  '/ja/story': typeof JaStoryIndexRoute
+  '/zh-tw/story': typeof ZhTwStoryIndexRoute
   '/api/public/story-image/$name': typeof ApiPublicStoryImageNameRoute
 }
 export interface FileRoutesById {
@@ -121,6 +169,12 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/story/$slug': typeof StorySlugRoute
   '/story/': typeof StoryIndexRoute
+  '/en/story/$slug': typeof EnStorySlugRoute
+  '/ja/story/$slug': typeof JaStorySlugRoute
+  '/zh-tw/story/$slug': typeof ZhTwStorySlugRoute
+  '/en/story/': typeof EnStoryIndexRoute
+  '/ja/story/': typeof JaStoryIndexRoute
+  '/zh-tw/story/': typeof ZhTwStoryIndexRoute
   '/api/public/story-image/$name': typeof ApiPublicStoryImageNameRoute
 }
 export interface FileRouteTypes {
@@ -136,6 +190,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/story/$slug'
     | '/story/'
+    | '/en/story/$slug'
+    | '/ja/story/$slug'
+    | '/zh-tw/story/$slug'
+    | '/en/story/'
+    | '/ja/story/'
+    | '/zh-tw/story/'
     | '/api/public/story-image/$name'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -149,6 +209,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/story/$slug'
     | '/story'
+    | '/en/story/$slug'
+    | '/ja/story/$slug'
+    | '/zh-tw/story/$slug'
+    | '/en/story'
+    | '/ja/story'
+    | '/zh-tw/story'
     | '/api/public/story-image/$name'
   id:
     | '__root__'
@@ -163,6 +229,12 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/story/$slug'
     | '/story/'
+    | '/en/story/$slug'
+    | '/ja/story/$slug'
+    | '/zh-tw/story/$slug'
+    | '/en/story/'
+    | '/ja/story/'
+    | '/zh-tw/story/'
     | '/api/public/story-image/$name'
   fileRoutesById: FileRoutesById
 }
@@ -177,6 +249,12 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   StorySlugRoute: typeof StorySlugRoute
   StoryIndexRoute: typeof StoryIndexRoute
+  EnStorySlugRoute: typeof EnStorySlugRoute
+  JaStorySlugRoute: typeof JaStorySlugRoute
+  ZhTwStorySlugRoute: typeof ZhTwStorySlugRoute
+  EnStoryIndexRoute: typeof EnStoryIndexRoute
+  JaStoryIndexRoute: typeof JaStoryIndexRoute
+  ZhTwStoryIndexRoute: typeof ZhTwStoryIndexRoute
   ApiPublicStoryImageNameRoute: typeof ApiPublicStoryImageNameRoute
 }
 
@@ -259,6 +337,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StorySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/story/': {
+      id: '/en/story/'
+      path: '/en/story'
+      fullPath: '/en/story/'
+      preLoaderRoute: typeof EnStoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/story/$slug': {
+      id: '/en/story/$slug'
+      path: '/en/story/$slug'
+      fullPath: '/en/story/$slug'
+      preLoaderRoute: typeof EnStorySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/story/': {
+      id: '/ja/story/'
+      path: '/ja/story'
+      fullPath: '/ja/story/'
+      preLoaderRoute: typeof JaStoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/story/$slug': {
+      id: '/ja/story/$slug'
+      path: '/ja/story/$slug'
+      fullPath: '/ja/story/$slug'
+      preLoaderRoute: typeof JaStorySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zh-tw/story/': {
+      id: '/zh-tw/story/'
+      path: '/zh-tw/story'
+      fullPath: '/zh-tw/story/'
+      preLoaderRoute: typeof ZhTwStoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zh-tw/story/$slug': {
+      id: '/zh-tw/story/$slug'
+      path: '/zh-tw/story/$slug'
+      fullPath: '/zh-tw/story/$slug'
+      preLoaderRoute: typeof ZhTwStorySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/story-image/$name': {
       id: '/api/public/story-image/$name'
       path: '/api/public/story-image/$name'
@@ -291,6 +411,12 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   StorySlugRoute: StorySlugRoute,
   StoryIndexRoute: StoryIndexRoute,
+  EnStorySlugRoute: EnStorySlugRoute,
+  JaStorySlugRoute: JaStorySlugRoute,
+  ZhTwStorySlugRoute: ZhTwStorySlugRoute,
+  EnStoryIndexRoute: EnStoryIndexRoute,
+  JaStoryIndexRoute: JaStoryIndexRoute,
+  ZhTwStoryIndexRoute: ZhTwStoryIndexRoute,
   ApiPublicStoryImageNameRoute: ApiPublicStoryImageNameRoute,
 }
 export const routeTree = rootRouteImport

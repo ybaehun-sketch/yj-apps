@@ -21,6 +21,8 @@ function publicClient() {
   });
 }
 
+import { parseGuideSlug, resolveGuideSlugForLang, type GuideLang } from "./guide-i18n";
+
 export const listGuides = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await publicClient()
     .from("dream_guides").select("slug, title, description, created_at")
@@ -30,11 +32,18 @@ export const listGuides = createServerFn({ method: "GET" }).handler(async () => 
 });
 
 export const getGuide = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) => d)
+  .inputValidator((d: { slug: string; lang?: GuideLang }) => d)
   .handler(async ({ data }) => {
-    const { data: g } = await publicClient()
-      .from("dream_guides").select("slug, title, description, body, created_at, updated_at")
-      .eq("slug", data.slug).eq("published", true).maybeSingle();
+    const { baseSlug } = parseGuideSlug(data.slug);
+    const desiredSlug = data.lang ? resolveGuideSlugForLang(baseSlug, data.lang) : data.slug;
+    const candidates = Array.from(new Set([desiredSlug, data.slug, baseSlug]));
+    const { data: rows } = await publicClient()
+      .from("dream_guides")
+      .select("slug, title, description, body, created_at, updated_at")
+      .in("slug", candidates)
+      .eq("published", true);
+    const bySlug = new Map((rows ?? []).map((r) => [r.slug, r]));
+    const g = bySlug.get(desiredSlug) ?? bySlug.get(data.slug) ?? bySlug.get(baseSlug);
     if (!g) throw notFound();
     return g;
   });

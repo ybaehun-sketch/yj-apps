@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { guidePathForLang, parseGuideSlug } from "@/lib/guide-i18n";
 
 const BASE_URL = "https://dreamsoban.app";
-const STATIC_PATHS = ["/", "/about", "/guide", "/contact", "/terms", "/privacy"];
+const STATIC_PATHS = ["/", "/about", "/guide", "/en/guide", "/ja/guide", "/zh-tw/guide", "/contact", "/terms", "/privacy"];
 
 const esc = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
@@ -31,7 +32,10 @@ export const Route = createFileRoute("/sitemap.xml")({
             .order("slug").range(offset, offset + pageSize - 1);
           if (error) return new Response("Sitemap error", { status: 500, headers: { "Cache-Control": "no-store" } });
           if (!data || data.length === 0) break;
-          for (const row of data) urls.push(`<url><loc>${BASE_URL}/guide/${esc(encodeURIComponent(row.slug))}</loc></url>`);
+          for (const row of data) {
+            const { baseSlug, postLang } = parseGuideSlug(row.slug);
+            urls.push(`<url><loc>${BASE_URL}${esc(guidePathForLang(encodeURIComponent(baseSlug), postLang))}</loc></url>`);
+          }
           offset += data.length;
         }
         const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`;

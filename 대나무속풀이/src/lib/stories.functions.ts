@@ -20,6 +20,8 @@ function publicClient() {
   });
 }
 
+import { parseStorySlug, resolveStorySlugForLang, type StoryLang } from "./story-i18n";
+
 export const listStories = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await publicClient()
     .from("bamboo_stories").select("slug, title, description, created_at")
@@ -29,11 +31,18 @@ export const listStories = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const getStory = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) => d)
+  .inputValidator((d: { slug: string; lang?: StoryLang }) => d)
   .handler(async ({ data }) => {
-    const { data: s } = await publicClient()
-      .from("bamboo_stories").select("slug, title, description, body, created_at")
-      .eq("slug", data.slug).eq("published", true).maybeSingle();
+    const { baseSlug } = parseStorySlug(data.slug);
+    const desiredSlug = data.lang ? resolveStorySlugForLang(baseSlug, data.lang) : data.slug;
+    const candidates = Array.from(new Set([desiredSlug, data.slug, baseSlug]));
+    const { data: rows } = await publicClient()
+      .from("bamboo_stories")
+      .select("slug, title, description, body, created_at")
+      .in("slug", candidates)
+      .eq("published", true);
+    const bySlug = new Map((rows ?? []).map((r) => [r.slug, r]));
+    const s = bySlug.get(desiredSlug) ?? bySlug.get(data.slug) ?? bySlug.get(baseSlug);
     if (!s) throw notFound();
     return s;
   });

@@ -325,7 +325,7 @@ export const hubTranslateBlogPost = createServerFn({ method: "POST" })
     if (data.postKey?.trim()) {
       const { saveMultilangBundle } = await import("./blog-multilang.server");
       await saveMultilangBundle(data.appKey, data.postKey, translations);
-      if (data.appKey === "teacuptarot") {
+      if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
         const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
         await remoteSaveMultilangPosts(data.appKey, data.postKey, translations, true);
       }
@@ -361,7 +361,7 @@ export const hubSaveMultilangBundle = createServerFn({ method: "POST" })
       ...(data.ja ? { ja: data.ja } : {}),
       ...(data.zhTW ? { zhTW: data.zhTW } : {}),
     });
-    if (data.appKey === "teacuptarot") {
+    if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
       const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
       await remoteSaveMultilangPosts(data.appKey, data.postKey, saved, true);
     }
@@ -430,7 +430,7 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
         body: finalBody,
       });
       await saveMultilangBundle(data.appKey, slug, translations);
-      if (data.appKey === "teacuptarot") {
+      if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
         const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
         await remoteSaveMultilangPosts(data.appKey, slug, translations, true);
       }
