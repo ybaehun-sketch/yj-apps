@@ -2,14 +2,10 @@ import { useMemo, useRef } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shareNode } from "./share";
+import { useGuideLang } from "@/lib/guide-lang-context";
+import { DATE_LOCALE, SITE_DICT } from "@/lib/site-i18n";
 
-const CHARMS = [
-  { emoji: "🐱", name: "냥냥 액막이부", line: "나쁜 기운은 솜방망이 꾹꾹이로 눌러 봉인했다냥" },
-  { emoji: "🐯", name: "꼬마 백호 호치부", line: "어흥! 어젯밤 흉몽은 내가 한입에 씹어 삼켰다" },
-  { emoji: "🐰", name: "달토끼 쿵덕 수호부", line: "잡념과 불안은 밤새 절구로 빻아 날려 보냈어요" },
-  { emoji: "🐶", name: "멍멍 벽사 수호부", line: "잡귀와 잔걱정은 멍! 하고 쫓아냈으니 안심하세요" },
-  { emoji: "🦁", name: "아기 해태 평온부", line: "마음속 응어리와 불길한 기운을 시원하게 삼켜드려요" },
-];
+// 한국어일 때만 꿈 키워드로 고르는 재치 문구(다른 언어는 AI가 만든 문구 또는 언어별 기본 문구 사용)
 
 const QUIPS: { keys: string[]; head: string; body: string }[] = [
   { keys: ["불", "화재", "연기"], head: "불이라고 다 같은 불꿈이 아냐~", body: "연기만 났다면 속앓이 청소 완료, 활활 탔다면 대박 조짐!" },
@@ -22,7 +18,7 @@ const QUIPS: { keys: string[]; head: string; body: string }[] = [
   { keys: ["죽", "장례", "시체"], head: "죽는 꿈이라고 다 끝이 아냐~", body: "낡은 나를 보내고 새로 태어나는 재시작 꿈이야!" },
   { keys: ["시험", "수능", "지각"], head: "시험 꿈이라고 다시 수능 보는 거 아냐~", body: "요즘 잘하고 싶은 마음이 크다는 증거일 뿐!" },
 ];
-const DEFAULT_QUIP = { head: "개꿈이라고 다 같은 개꿈이 아냐~", body: "뇌가 밤새 스트레스 분리수거한 완벽한 디톡스라구!" };
+
 
 export function TalismanCard({
   keywords = [],
@@ -32,13 +28,17 @@ export function TalismanCard({
   quip?: { head: string; body: string } | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const c = useMemo(() => CHARMS[Math.floor(Math.random() * CHARMS.length)] ?? CHARMS[0]!, []);
+  const { lang } = useGuideLang();
+  const t = SITE_DICT[lang];
+  const charmIdx = useMemo(() => Math.floor(Math.random() * t.charms.length), [t.charms.length]);
+  const c = t.charms[charmIdx] ?? t.charms[0]!;
   const q = useMemo(() => {
     if (quip?.head && quip?.body) return quip;
+    if (lang !== "ko") return t.defaultQuip;
     const text = keywords.join(" ");
-    return QUIPS.find((x) => x.keys.some((k) => text.includes(k))) ?? DEFAULT_QUIP;
-  }, [keywords, quip]);
-  const date = new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+    return QUIPS.find((x) => x.keys.some((k) => text.includes(k))) ?? t.defaultQuip;
+  }, [keywords, quip, lang, t]);
+  const date = new Date().toLocaleDateString(DATE_LOCALE[lang], { month: "long", day: "numeric" });
   return (
     <div className="animate-rise flex flex-col items-center gap-4">
       <div
@@ -70,18 +70,18 @@ export function TalismanCard({
 
         <div className="relative flex flex-col items-center gap-1.5 text-center">
           <div className="flex items-center gap-2">
-            <span className="rotate-[-4deg] rounded-sm border-2 border-seal px-1.5 py-0.5 font-serif text-sm font-bold text-seal">夢 · 꿈소반</span>
-            <span className="text-[10px] opacity-70">{date} 액막이</span>
+            <span className="rotate-[-4deg] rounded-sm border-2 border-seal px-1.5 py-0.5 font-serif text-sm font-bold text-seal">{t.talismanSeal}</span>
+            <span className="text-[10px] opacity-70">{t.talismanDate(date)}</span>
           </div>
-          <p className="font-serif text-xs font-bold tracking-wider">꿈해몽은 꿈소반</p>
+          <p className="font-serif text-xs font-bold tracking-wider">{t.talismanFooter}</p>
         </div>
       </div>
       <Button
         variant="outline"
         className="rounded-full"
-        onClick={() => shareNode(ref.current, "kkumsoban-talisman.png", "꿈소반에서 받은 오늘의 액막이 부적 🧧")}
+        onClick={() => shareNode(ref.current, "kkumsoban-talisman.png", t.talismanShareText, lang)}
       >
-        <Download /> 부적 저장 · 공유하기
+        <Download /> {t.talismanSave}
       </Button>
     </div>
   );

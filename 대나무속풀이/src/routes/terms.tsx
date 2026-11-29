@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { TERMS_ITEMS } from "@/lib/legal";
+import { useEffect } from "react";
+import { useT } from "@/lib/story-lang-context";
 
 const TITLE = "이용약관 — 대나무숲 속풀이";
 const DESC = "대나무숲 속풀이 서비스 이용약관 및 AI 답변 면책 안내입니다.";
@@ -20,16 +21,20 @@ export const Route = createFileRoute("/terms")({
 });
 
 function TermsPage() {
+  const { t } = useT();
+  useEffect(() => {
+    document.title = t.terms.title;
+  }, [t.terms.title]);
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 pb-16">
       <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-        ← 대나무숲 속풀이 홈으로
+        {t.terms.back}
       </Link>
-      <h1 className="mt-4 font-serif text-3xl font-bold">이용약관</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{DESC}</p>
+      <h1 className="mt-4 font-serif text-3xl font-bold">{t.terms.h1}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t.terms.desc}</p>
 
       <dl className="mt-8 flex flex-col gap-6 rounded-3xl border border-border bg-card/70 p-6 text-sm leading-relaxed">
-        {TERMS_ITEMS.map(([heading, body]) => (
+        {t.terms.items.map(([heading, body]) => (
           <div key={heading}>
             <dt className="font-semibold text-primary">{heading}</dt>
             <dd className="mt-1.5 text-muted-foreground">{body}</dd>
@@ -38,9 +43,9 @@ function TermsPage() {
       </dl>
 
       <div className="mt-6 flex items-center justify-between text-xs text-muted-foreground">
-        <span>시행일: 2026년 11월</span>
+        <span>{t.terms.effective}</span>
         <Link to="/privacy" className="text-primary hover:underline">
-          개인정보처리방침 보기 →
+          {t.terms.other}
         </Link>
       </div>
     </main>

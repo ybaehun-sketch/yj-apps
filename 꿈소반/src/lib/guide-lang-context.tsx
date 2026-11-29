@@ -6,6 +6,7 @@ import {
   parseGuideSlug,
   type GuideLang,
 } from "./guide-i18n";
+import { detectDeviceLang, HTML_LANG, SITE_DICT, type SiteDict } from "./site-i18n";
 
 export const LANG_LABELS: Record<GuideLang, { label: string; flag: string }> = {
   ko: { label: "한국어", flag: "🇰🇷" },
@@ -55,11 +56,18 @@ export function GuideLangProvider({ children }: { children: ReactNode }) {
       const saved = localStorage.getItem(STORAGE_KEY) as GuideLang | null;
       if (saved && SUPPORTED.includes(saved)) {
         setLangState(saved);
+      } else {
+        // 처음 방문: 기기 언어를 자동 감지
+        setLangState(detectDeviceLang());
       }
     } catch {
-      // ignore
+      setLangState(detectDeviceLang());
     }
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.lang = HTML_LANG[lang];
+  }, [lang]);
 
   const setLang = (next: GuideLang, opts?: { navigate?: boolean }) => {
     setLangState(next);
@@ -93,16 +101,37 @@ export function useGuideLang() {
   return useContext(GuideLangContext);
 }
 
+/** 현재 선택된 언어의 사이트 문구 사전 */
+export function useT(): SiteDict {
+  const { lang } = useGuideLang();
+  return SITE_DICT[lang];
+}
+
+/** 페이지 제목/설명을 선택 언어로 갱신 (서버 렌더 기본값은 한국어) */
+export function useDocMeta(titleKey: keyof SiteDict, descKey: keyof SiteDict) {
+  const t = useT();
+  const title = t[titleKey] as string;
+  const desc = t[descKey] as string;
+  useEffect(() => {
+    document.title = title;
+    const set = (sel: string, val: string) => document.querySelector(sel)?.setAttribute("content", val);
+    set('meta[name="description"]', desc);
+    set('meta[property="og:title"]', title);
+    set('meta[property="og:description"]', desc);
+  }, [title, desc]);
+}
+
 export function LanguageSelector() {
   const { lang, setLang } = useGuideLang();
   const [open, setOpen] = useState(false);
+  const t = useT();
 
   return (
     <div className="relative inline-block text-left">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="언어 변경 / Change language"
+        aria-label={t.langAria}
         className="flex items-center gap-1.5 rounded-full border border-border/80 bg-card/60 px-2.5 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
       >
         <span>{LANG_LABELS[lang].flag}</span>

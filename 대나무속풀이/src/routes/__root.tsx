@@ -14,25 +14,26 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteNav } from "@/components/site-nav";
 import { LegalFooter } from "@/components/legal-footer";
-import { StoryLangProvider } from "@/lib/story-lang-context";
+import { StoryLangProvider, useT } from "@/lib/story-lang-context";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
+  const { t } = useT();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">페이지를 찾을 수 없어요</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{t.notFound.title}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          찾으시는 페이지가 없거나 주소가 변경되었어요.
+          {t.notFound.body}
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            홈으로
+            {t.notFound.home}
           </Link>
         </div>
       </div>
@@ -43,6 +44,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const { t } = useT();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -51,10 +53,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          화면을 불러오지 못했어요
+          {t.error.title}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          잠시 오류가 발생했어요. 다시 시도하거나 홈으로 돌아가 주세요.
+          {t.error.body}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -64,13 +66,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            다시 시도
+            {t.error.retry}
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            홈으로
+            {t.error.home}
           </a>
         </div>
       </div>

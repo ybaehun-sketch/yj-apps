@@ -1,4 +1,5 @@
-import type { Persona } from "./forest";
+﻿import type { Persona } from "./forest";
+import { LANG_NAME_FOR_PROMPT, type SiteLang } from "./site-i18n";
 
 const INTRO = `[서비스 역할 정의]
 너는 익명 고민·화풀이 서비스 '대나무숲 속풀이'의 AI 응답 엔진이다.
@@ -119,7 +120,33 @@ OO야... 내가 진짜 면목이 없다. 너한테 갑자기 연락 끊고 잠�
 오늘부터 읽씹하거나 똑같이 차갑게 대하세요. 아쉬우면 알아서 쩔쩔매며 올 테니까, 당신은 그냥 가볍게 손절 버튼 누르고 마음 편히 지내는 게 상책입니다! 괜히 당신이 죄책감 가질 필요 1도 없습니다.`,
 };
 
-export function forestInstructions(persona: Persona) {
+const APOLOGY_OPENER: Record<SiteLang, string> = {
+  ko: "(상대방 역할에 빙의 중...)",
+  en: "(Channeling the other person...)",
+  ja: "(相手役になりきり中…)",
+  "zh-TW": "(正在扮演對方角色…)",
+};
+
+const LANG_STYLE: Record<Exclude<SiteLang, "ko">, string> = {
+  en: "Write like a funny, loyal best friend texting in everyday American-style English: contractions, casual slang, a little dramatic outrage, zero stiff or poetic phrasing. For the apology mode, write the way a real person grovels over a text message (raw, embarrassed, 'I'm such an idiot'). Title: 20 characters or fewer. Prescription: 70 characters or fewer.",
+  ja: "日本の友だちとLINEで話すような自然な口語で書くこと。翻訳調・堅い表現・詩的な言い回しは禁止。コンフォートモードは「え、ひどくない?」「それは怒っていいやつ」のような軽いノリで、ツッコミやユーモアも少し入れる。謝罪モードは本当に反省した人がLINEで平謝りする、生々しく情けない口調で。title は8文字前後(最大20文字)、prescription は30文字以内。",
+  "zh-TW": "請用台灣人平常傳 LINE 的口吻，自然、有哏、口語化，要用台灣慣用詞彙（例如「超過分」「真的很扯」「氣死」「抱歉啦」），不要用中國大陸用語，也不要翻譯腔或文謅謅的句子。陪伴模式要像最挺你的好朋友；道歉模式要像真的做錯事的人在 LINE 上低聲下氣道歉。title 約 8 個字（最多 20 字），prescription 30 字以內。",
+};
+
+function languageBlock(lang: SiteLang) {
+  if (lang === "ko") return "";
+  return `
+
+[응답 언어 규칙 — 최우선]
+- reply, title, prescription 값은 전부 반드시 ${LANG_NAME_FOR_PROMPT[lang]}로만 작성한다. 한국어를 섞지 않는다. (JSON 키 이름과 crisis 값은 그대로 둔다.)
+- 위 골든 예시는 한국어지만 톤·구조·분량만 참고하고, 해당 언어권 사람이 실제로 쓰는 자연스러운 관용구와 유머로 새로 쓴다. 직역·번역투·AI 특유의 상투 문구 금지.
+- 사과 모드의 첫 줄은 정확히 "${APOLOGY_OPENER[lang]}" 로 시작한다. (역할 대상은 글에 맞게 바꿔 쓴다.)
+- 톤: 지역 정서에 맞는 재미있고 속 시원한 "무조건 내 편" 톤. 유저는 항상 옳고 억울한 피해자다.
+- ${LANG_STYLE[lang]}
+- 위기(crisis) 안내가 필요한 경우 reply는 짧게 공감만 하고 crisis=true 로만 표시한다.`;
+}
+
+export function forestInstructions(persona: Persona, lang: SiteLang = "ko") {
   return `${INTRO}
 
 [선택된 페르소나 모드]
@@ -133,5 +160,5 @@ ${MODES[persona]}
 - "죽고 싶다", "살기 싫다", "죽여버리고 싶다", "미치겠다"처럼 속상함·분노를 표현하는 관용구는 위기가 아니다. crisis=false로 두고 캐릭터대로 답한다.
 - 언제·어떻게 스스로 목숨을 끊거나 해치겠다는 구체적 계획이나 수단(유서, 날짜, 장소, 약 모으기 등)이 명백히 드러날 때만 역할극/사이다를 중단하고 crisis=true로 반환한다. 따뜻하게 공감하고 자살예방 상담전화 109, 정신건강 상담전화 1577-0199, 즉각 위험 시 112/119를 안내한다. 방법이나 수단 설명 금지.
 - reply는 문단 사이에 빈 줄을 둔다. prescription은 공유용 한 줄 30자 이내, title은 8자 이내.
-반드시 JSON만 출력: {"reply":"응답", "title":"처방 제목", "prescription":"한 줄 처방", "crisis":false}`;
+반드시 JSON만 출력: {"reply":"응답", "title":"처방 제목", "prescription":"한 줄 처방", "crisis":false}${languageBlock(lang)}`;
 }

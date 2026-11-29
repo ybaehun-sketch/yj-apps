@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { ventToForest, type VentResult } from "@/lib/vent.functions";
-import { PERSONAS, HOTLINES, createReceipt, detectsCrisis, fallbackResult, type Persona, type Receipt } from "@/lib/forest";
+import { PERSONAS, createReceipt, detectsCrisis, fallbackResult, type Persona, type Receipt } from "@/lib/forest";
+import { useT } from "@/lib/story-lang-context";
 import { AD_MAX_PER_DAY, COOLDOWN_MS, adsLeft, check, consume, loadQuota, saveQuota, watchAd, type Quota } from "@/lib/quota";
 import { BurnReceipt } from "@/components/burn-receipt";
 import { LatestStories } from "@/components/latest-stories";
@@ -36,17 +37,21 @@ export const Route = createFileRoute("/")({
 
 type Phase = "input" | "burning" | "result";
 
-const SNS = [
-  { id: "instagram", label: "인스타그램", icon: "📸" },
-  { id: "kakao", label: "카카오", icon: "💬" },
-  { id: "x", label: "X", icon: "✖️" },
-  { id: "facebook", label: "페이스북", icon: "📘" },
-  { id: "threads", label: "스레드", icon: "🧵" },
-  { id: "band", label: "밴드", icon: "🟢" },
-  { id: "copy", label: "링크 복사", icon: "🔗" },
+const SNS_IDS = [
+  { id: "instagram", icon: "📸" },
+  { id: "kakao", icon: "💬" },
+  { id: "x", icon: "✖️" },
+  { id: "facebook", icon: "📘" },
+  { id: "threads", icon: "🧵" },
+  { id: "band", icon: "🟢" },
+  { id: "copy", icon: "🔗" },
 ] as const;
 
 function Index() {
+  const { t, lang } = useT();
+  useEffect(() => {
+    document.title = t.home.metaTitle;
+  }, [t.home.metaTitle]);
   const vent = useServerFn(ventToForest);
   const [persona, setPersona] = useState<Persona>("comfort");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -75,21 +80,21 @@ function Index() {
   async function submit() {
     if (submitting.current) return;
     if (text.trim().length < 2) {
-      toast("한 마디라도 외쳐주세요 🎋");
+      toast(t.home.toast.shout);
       return;
     }
-    const t = Date.now();
-    const q0 = loadQuota(t);
-    const c = check(q0, t);
+    const nowMs = Date.now();
+    const q0 = loadQuota(nowMs);
+    const c = check(q0, nowMs);
     if (!c.ok) {
-      if (c.reason === "cooldown") toast(`연기가 가라앉는 중이에요. ${Math.ceil(c.waitMs / 1000)}초 뒤에 외쳐주세요`);
+      if (c.reason === "cooldown") toast(t.home.toast.cooldown(Math.ceil(c.waitMs / 1000)));
       else setChargeOpen(true);
       return;
     }
-    const q1 = consume(q0, t);
-    saveQuota(q1); setQuota(q1); setNow(t);
+    const q1 = consume(q0, nowMs);
+    saveQuota(q1); setQuota(q1); setNow(nowMs);
     submitting.current = true;
-    const payload = { text, persona };
+    const payload = { text, persona, lang };
     const crisis = detectsCrisis(text);
     setBurnText(text);
     setText(""); // 원문 즉시 소멸
@@ -109,7 +114,7 @@ function Index() {
       payload.text = "";
       await minWait;
       setBurnText("");
-      setResult(fallbackResult(persona, crisis));
+      setResult(fallbackResult(persona, crisis, lang));
       setReceipt(createReceipt());
       setPhase("result");
       sfx.chime();
@@ -130,7 +135,7 @@ function Index() {
     if (!url) return;
     const a = document.createElement("a");
     a.href = url;
-    a.download = "대나무숲속풀이-소각영수증.png";
+    a.download = t.downloadName;
     a.click();
   }
   async function copyImg() {
@@ -139,30 +144,30 @@ function Index() {
       if (!url) return;
       const blob = await (await fetch(url)).blob();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      toast("처방전 이미지를 복사했어요");
+      toast(t.home.toast.copied);
     } catch {
-      toast("복사가 지원되지 않아요. 저장하기를 이용해 주세요");
+      toast(t.home.toast.copyFail);
     }
   }
-  async function shareTo(sns: (typeof SNS)[number]) {
+  async function shareTo(snsId: (typeof SNS_IDS)[number]["id"], label: string) {
     const site = window.location.origin;
-    const msg = `🔥 분노 소각 완료! "${result?.prescription ?? ""}" — 대나무숲 속풀이에서 나도 태우기`;
+    const msg = t.home.shareMsg(result?.prescription ?? "");
     const url = await makePng();
     if (!url) return;
     const blob = await (await fetch(url)).blob();
-    const file = new File([blob], "대나무숲속풀이-소각영수증.png", { type: "image/png" });
-    if (sns.id !== "copy" && navigator.canShare?.({ files: [file] })) {
+    const file = new File([blob], t.downloadName, { type: "image/png" });
+    if (snsId !== "copy" && navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: "분노 소각 영수증", text: `${msg} ${site}` });
+        await navigator.share({ files: [file], title: t.home.shareNativeTitle, text: `${msg} ${site}` });
         setShareOpen(false);
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
-    if (sns.id === "copy") {
+    if (snsId === "copy") {
       await navigator.clipboard.writeText(`${msg} ${site}`);
-      toast("링크를 복사했어요");
+      toast(t.home.toast.linkCopied);
       setShareOpen(false);
       return;
     }
@@ -176,14 +181,14 @@ function Index() {
       kakao: `https://story.kakao.com/share?url=${e(site)}`,
       instagram: "https://www.instagram.com/",
     };
-    window.open(links[sns.id], "_blank", "noopener,noreferrer");
-    toast(`영수증 이미지를 저장했어요. ${sns.label}에 올려주세요`);
+    window.open(links[snsId], "_blank", "noopener,noreferrer");
+    toast(t.home.toast.saved(label));
     setShareOpen(false);
   }
   async function exportImage(action: () => Promise<void>) {
     if (exporting) return;
     setExporting(true);
-    try { await action(); } catch { toast("이미지를 만들지 못했어요. 다시 시도해 주세요"); }
+    try { await action(); } catch { toast(t.home.toast.imgFail); }
     finally { setExporting(false); }
   }
   function reset() {
@@ -210,7 +215,7 @@ function Index() {
           const q = watchAd(loadQuota(Date.now()));
           saveQuota(q); setQuota(q);
           setChargeOpen(false);
-          toast("1회 충전 완료! 다시 외쳐보세요 🎋");
+          toast(t.home.toast.charged);
           reset();
           return null;
         }
@@ -232,15 +237,18 @@ function Index() {
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="font-display">영수증 퍼가기</DialogTitle>
-            <DialogDescription>어디에 자랑할까요? 휴대폰에서는 영수증 이미지가 바로 첨부돼요.</DialogDescription>
+            <DialogTitle className="font-display">{t.home.shareTitle}</DialogTitle>
+            <DialogDescription>{t.home.shareDesc}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-2">
-            {SNS.map((s) => (
-              <Button key={s.id} variant="outline" disabled={exporting} onClick={() => exportImage(() => shareTo(s))} className="h-auto flex-col gap-1 py-3 text-xs">
-                <span className="text-2xl" aria-hidden>{s.icon}</span>{s.label}
-              </Button>
-            ))}
+            {SNS_IDS.map((s) => {
+              const label = t.home.sns[s.id];
+              return (
+                <Button key={s.id} variant="outline" disabled={exporting} onClick={() => exportImage(() => shareTo(s.id, label))} className="h-auto flex-col gap-1 py-3 text-xs">
+                  <span className="text-2xl" aria-hidden>{s.icon}</span>{label}
+                </Button>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>
@@ -248,28 +256,28 @@ function Index() {
       <Dialog open={chargeOpen} onOpenChange={(o) => adCountdown === null && setChargeOpen(o)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="font-display">{leftAds > 0 ? "대나무숲에 한 번 더 외치려면?" : "오늘의 숲은 여기까지예요"}</DialogTitle>
-            <DialogDescription>{leftAds > 0 ? "5초간 숨을 고른 뒤 한 번 더 외칠 수 있어요." : "오늘 외칠 수 있는 횟수를 모두 썼어요. 내일 다시 만나요 🌙"}</DialogDescription>
+            <DialogTitle className="font-display">{leftAds > 0 ? t.home.chargeTitleMore : t.home.chargeTitleDone}</DialogTitle>
+            <DialogDescription>{leftAds > 0 ? t.home.chargeDescMore : t.home.chargeDescDone}</DialogDescription>
           </DialogHeader>
           {adCountdown !== null ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/40 py-10">
-              <p className="text-xs text-muted-foreground">잠시 숨 고르기</p>
+              <p className="text-xs text-muted-foreground">{t.home.breathLabel}</p>
               <p className="font-display text-4xl font-bold text-primary">{adCountdown}</p>
-              <p className="text-sm text-muted-foreground">심호흡이 끝나면 1회 충전돼요</p>
+              <p className="text-sm text-muted-foreground">{t.home.breathBody}</p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
               {leftAds > 0 && (
                 <Button onClick={startAd} className="fire-btn h-auto flex-col gap-1 py-4 text-ember-foreground">
-                  <span className="font-semibold">🌿 5초 숨 고르고 1회 충전</span>
-                  <span className="text-xs opacity-90">오늘 {leftAds}회 남음</span>
+                  <span className="font-semibold">{t.home.adBtn}</span>
+                  <span className="text-xs opacity-90">{t.home.adLeft(leftAds)}</span>
                 </Button>
               )}
               <a href="https://teacuptarot.com" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-accent/40 bg-accent/10 p-4 text-center text-sm transition hover:bg-accent/20">
-                <span className="block font-semibold">🍵 그 사람의 진짜 속마음이 궁금하다면</span>
-                <span className="text-xs text-muted-foreground">찻잔 타로에서 들여다보기 →</span>
+                <span className="block font-semibold">{t.home.tarotChargeA}</span>
+                <span className="text-xs text-muted-foreground">{t.home.tarotChargeB}</span>
               </a>
-              <p className="text-center text-[11px] text-muted-foreground">원활한 숲 정화를 위해 연속 외치기는 3초 간격으로 가능해요.</p>
+              <p className="text-center text-[11px] text-muted-foreground">{t.home.cooldownNote}</p>
             </div>
           )}
         </DialogContent>
@@ -277,25 +285,25 @@ function Index() {
 
       <div className="relative z-10 mx-auto flex max-w-3xl flex-col gap-8 px-5 py-14">
         <header className="text-center">
-          <p className="font-display text-sm tracking-[0.3em] text-primary">대나무숲 속풀이</p>
+          <p className="font-display text-sm tracking-[0.3em] text-primary">{t.home.kicker}</p>
           <h1 className="font-display mt-4 text-4xl font-bold leading-tight text-glow sm:text-5xl">
-            임금님 귀는<br />당나귀 귀!
+            {t.home.h1a}<br />{t.home.h1b}
           </h1>
           <p className="mt-5 leading-relaxed text-muted-foreground">
-            아무에게도 말 못 할 분노, 억울함, 흑역사.<br />
-            대나무숲에 던져버리고 흔적 없이 태우세요.
+            {t.home.introA}<br />
+            {t.home.introB}
           </p>
           <span className="red-pen mt-5 inline-block px-1 text-sm font-semibold text-foreground">
-            🔒 회원가입 없음 · 저장되지 않음 · 완벽한 익명
+            {t.home.badge}
           </span>
         </header>
 
         {phase === "input" && (
           <section className="flex flex-col gap-4">
-            <div role="group" aria-label="AI 응답 모드" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div role="group" aria-label={t.home.personaAria} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {PERSONAS.map((mode) => (
                 <Button key={mode.id} variant={persona === mode.id ? "default" : "outline"} onClick={() => { sfx.tap(); setPersona(mode.id); }} aria-pressed={persona === mode.id} className="h-auto min-h-14 whitespace-normal break-keep px-3 py-3 text-base font-semibold leading-relaxed">
-                  {mode.label}
+                  {t.home.personas[mode.id]}
                 </Button>
               ))}
             </div>
@@ -303,8 +311,8 @@ function Index() {
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 2000))}
               rows={7}
-              aria-label="대나무숲에 털어놓을 이야기"
-              placeholder={"오늘 하루 너무 답답하고 억울한 일이 있었어요...\n아무에게도 못 한 이야기, 여기에 다 털어놓고 태워버리세요."}
+              aria-label={t.home.textareaAria}
+              placeholder={t.home.placeholder}
               wrap="soft"
               className="block w-full min-w-0 max-w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl border border-border bg-card/70 p-5 leading-relaxed backdrop-blur placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
@@ -313,10 +321,10 @@ function Index() {
               disabled={cooldownLeft > 0}
               className="fire-btn h-auto whitespace-normal rounded-2xl px-6 py-4 text-lg font-bold text-ember-foreground transition active:scale-[0.98]"
             >
-              {cooldownLeft > 0 ? `🌫️ 연기가 가라앉는 중... ${cooldownLeft}초` : "🔥 대나무숲에 소리 지르고 태우기"}
+              {cooldownLeft > 0 ? t.home.cooling(cooldownLeft) : t.home.submit}
             </Button>
             <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              ※ AI가 생성하는 가벼운 감정 해소용 답변이며 의학·심리·법률 상담을 대신하지 않습니다. 위기 시 109 · 1577-0199
+              {t.home.disclaimer}
             </p>
           </section>
         )}
@@ -324,29 +332,29 @@ function Index() {
         {phase === "burning" && (
           <section className="flex flex-col items-center gap-6 py-6">
             <PaperBurn text={burnText} />
-            <p role="status" className="text-center text-sm leading-relaxed text-ember-glow">마음을 담은 종이를 천천히 태워요.<br />남은 재는 바람에 날려 보내는 중...</p>
+            <p role="status" className="text-center text-sm leading-relaxed text-ember-glow">{t.home.burning[0]}<br />{t.home.burning[1]}</p>
           </section>
         )}
 
         {phase === "result" && result && (
           <section className="flex animate-in fade-in slide-in-from-bottom-4 flex-col gap-6 duration-700">
-            <p className="text-center text-xs text-muted-foreground">당신의 원문은 이미 재가 되어 사라졌어요. 어디에도 남지 않습니다.</p>
+            <p className="text-center text-xs text-muted-foreground">{t.home.gone}</p>
             <div className="rounded-2xl border border-primary/30 bg-card/70 p-6 backdrop-blur">
-              <p className="mb-2 text-sm text-primary">🎋 대나무숲의 맞장구</p>
+              <p className="mb-2 text-sm text-primary">{t.home.replyLabel}</p>
               <p className="whitespace-pre-wrap text-lg leading-relaxed">{result.reply}</p>
-              {persona === "apology" && !result.crisis && <p className="mt-4 text-xs text-muted-foreground">※ 가상 상대의 역할극이며, 실제 상대의 사과나 속마음이 아닙니다.</p>}
+              {persona === "apology" && !result.crisis && <p className="mt-4 text-xs text-muted-foreground">{t.home.apologyNote}</p>}
             </div>
             {result.crisis && <aside role="alert" className="border-l-2 border-primary bg-primary/10 p-4">
-              <p className="mb-3 font-semibold">지금은 당신의 안전이 먼저예요</p>
-              <div className="flex flex-col gap-2">{HOTLINES.map((line) => <Button key={line.number} asChild variant="outline" className="h-auto whitespace-normal py-3"><a href={`tel:${line.number}`}>{line.label} {line.number}</a></Button>)}</div>
-              <p className="mt-3 text-sm text-muted-foreground">당장 위험하다면 112 또는 119에 연락해 주세요.</p>
+              <p className="mb-3 font-semibold">{t.home.crisisTitle}</p>
+              <div className="flex flex-col gap-2">{t.safety.hotlines.map((line) => <Button key={line.number} asChild variant="outline" className="h-auto whitespace-normal py-3"><a href={`tel:${line.number}`}>{line.label} {line.number}</a></Button>)}</div>
+              <p className="mt-3 text-sm text-muted-foreground">{t.home.crisisNote}</p>
             </aside>}
             {!satisfied && !result.crisis && (
               <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card/60 p-5 text-center backdrop-blur">
-                <p className="font-display text-lg font-bold">속은 좀 풀리셨나요?</p>
+                <p className="font-display text-lg font-bold">{t.home.askTitle}</p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Button variant="outline" onClick={again} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>아직 답답해요</span><span className="text-sm text-muted-foreground">한 번 더 외치기</span></Button>
-                  <Button variant="outline" onClick={() => { sfx.chime(); setSatisfied(true); }} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>속이 후련해요</span><span className="text-sm text-muted-foreground">소각 영수증 받기</span></Button>
+                  <Button variant="outline" onClick={again} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>{t.home.notYet}</span><span className="text-sm text-muted-foreground">{t.home.notYetSub}</span></Button>
+                  <Button variant="outline" onClick={() => { sfx.chime(); setSatisfied(true); }} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>{t.home.relieved}</span><span className="text-sm text-muted-foreground">{t.home.relievedSub}</span></Button>
                 </div>
               </div>
             )}
@@ -354,25 +362,25 @@ function Index() {
             {(satisfied || result.crisis) && receipt && <>
               <BurnReceipt ref={cardRef} result={result} receipt={receipt} />
               <div className="grid grid-cols-3 gap-2">
-                <Button disabled={exporting} onClick={() => setShareOpen(true)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Share2 />공유하기</Button>
-                <Button disabled={exporting} variant="outline" onClick={() => exportImage(copyImg)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Copy />이미지 복사</Button>
-                <Button disabled={exporting} variant="outline" onClick={() => exportImage(download)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Download />저장하기</Button>
+                <Button disabled={exporting} onClick={() => setShareOpen(true)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Share2 />{t.home.share}</Button>
+                <Button disabled={exporting} variant="outline" onClick={() => exportImage(copyImg)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Copy />{t.home.copyImg}</Button>
+                <Button disabled={exporting} variant="outline" onClick={() => exportImage(download)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Download />{t.home.save}</Button>
               </div>
-              <Button variant="link" onClick={again} className="text-sm text-muted-foreground">한 번 더 외치기</Button>
+              <Button variant="link" onClick={again} className="text-sm text-muted-foreground">{t.home.again}</Button>
             </>}
 
             {satisfied && !result.crisis && <div className="mt-4 border-t border-accent/40 px-2 py-7 text-center">
-              <div className="text-3xl">🍵</div>
-              <p className="font-display mt-2 text-xl font-bold">심호흡 세 번 하셨나요?</p>
+              <div className="text-3xl">{t.home.tarotEmoji}</div>
+              <p className="font-display mt-2 text-xl font-bold">{t.home.tarotTitle}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                속은 비워냈으니, 이제 그 사람의 진짜 속마음과 앞으로의 운을 들여다볼 시간입니다.
+                {t.home.tarotBody}
               </p>
               <Button asChild className="mt-5 h-auto whitespace-normal bg-accent px-6 py-3 font-semibold text-accent-foreground hover:bg-accent/90"><a
                 href="https://teacuptarot.com"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                찻잔 타로에서 내 운 흐름 보기 <ArrowUpRight />
+                {t.home.tarotBtn} <ArrowUpRight />
               </a></Button>
             </div>}
           </section>
@@ -386,8 +394,8 @@ function Index() {
           >
             <span className="text-3xl" aria-hidden>🍵</span>
             <span className="flex-1 text-sm leading-relaxed">
-              <span className="block font-semibold">화가 좀 풀리셨다면,</span>
-              <span className="text-muted-foreground">찻잔 타로에서 그 사람의 진짜 속마음을 들여다보세요</span>
+              <span className="block font-semibold">{t.home.bannerA}</span>
+              <span className="text-muted-foreground">{t.home.bannerB}</span>
             </span>
             <ArrowUpRight className="size-5 shrink-0 text-accent" />
           </a>

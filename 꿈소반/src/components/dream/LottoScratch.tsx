@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sfx } from "@/lib/sfx";
+import { useT } from "@/lib/guide-lang-context";
 
 function pick6() {
   const s = new Set<number>();
@@ -16,6 +17,7 @@ function ballClass(n: number) {
 }
 
 export function LottoScratch() {
+  const t = useT();
   const nums = useMemo(pick6, []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revealed, setRevealed] = useState(false);
@@ -39,7 +41,7 @@ export function LottoScratch() {
     g.font = `bold ${cv.height / 6}px "Gowun Dodum", sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("🪙 동전으로 긁어보세요", cv.width / 2, cv.height / 2);
+    g.fillText(t.lottoCoin, cv.width / 2, cv.height / 2);
   }, []);
 
   const scratch = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -68,7 +70,7 @@ export function LottoScratch() {
   return (
     <div className="animate-rise flex flex-col items-center gap-3">
       <div className="relative w-full max-w-sm overflow-hidden rounded-2xl border-2 border-moon/60 bg-secondary p-5">
-        <p className="mb-3 text-center font-serif text-base text-moon">🎟️ 이번 주 꿈 행운 번호</p>
+        <p className="mb-3 text-center font-serif text-base text-moon">{t.lottoTitle}</p>
         <div className="flex justify-center gap-2">
           {nums.map((n) => (
             <span key={n} className={`flex h-10 w-10 items-center justify-center rounded-full font-bold shadow-glow ${ballClass(n)}`}>
@@ -89,7 +91,7 @@ export function LottoScratch() {
         />
       </div>
       <p className="text-center text-sm text-muted-foreground">
-        {revealed ? "조상님의 기운이 담긴 번호예요. 재미로만 즐겨주세요 🍀" : "손가락이나 마우스로 은박을 긁어주세요"}
+        {revealed ? t.lottoRevealed : t.lottoHint}
       </p>
     </div>
   );

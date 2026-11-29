@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { sfx } from "@/lib/sfx";
+import { useT } from "@/lib/guide-lang-context";
 
 export function AdModal({
   open,
@@ -13,6 +14,7 @@ export function AdModal({
   seconds?: number;
   onDone: () => void;
 }) {
+  const t = useT();
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
     if (!open) return;
@@ -39,11 +41,11 @@ export function AdModal({
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogTitle className="text-center text-lg">🌙 꿈의 기운을 모으는 중이에요</DialogTitle>
+        <DialogTitle className="text-center text-lg">{t.adTitle}</DialogTitle>
         <DialogDescription className="text-center text-muted-foreground">{message}</DialogDescription>
         <div className="relative mt-2 flex aspect-video flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/60 bg-background/40">
           <span className="text-4xl">✨</span>
-          <span className="text-xs text-muted-foreground">잠시만 기다려 주세요 ({left}초)</span>
+          <span className="text-xs text-muted-foreground">{t.adWait(left)}</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
           <div
@@ -52,7 +54,7 @@ export function AdModal({
           />
         </div>
         <p className="text-center text-xs text-muted-foreground">
-          {left > 0 ? `${left}초 후 자동으로 열립니다` : "준비 완료 ✨"}
+          {left > 0 ? t.adCountdown(left) : t.adReady}
         </p>
       </DialogContent>
     </Dialog>

@@ -8,7 +8,7 @@ export class OpenAIError extends Error {
 
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"] as const;
 
-async function askGeminiJson(key: string, instructions: string, user: string, maxTokens: number): Promise<string> {
+async function askGeminiJson(key: string, instructions: string, user: string, maxTokens: number, jsonHint: string): Promise<string> {
   let lastStatus = 500;
   for (const model of GEMINI_MODELS) {
     let res: Response;
@@ -18,7 +18,7 @@ async function askGeminiJson(key: string, instructions: string, user: string, ma
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: instructions }] },
-          contents: [{ role: "user", parts: [{ text: `${user}\n(JSON으로 답해 주세요.)` }] }],
+          contents: [{ role: "user", parts: [{ text: `${user}\n${jsonHint}` }] }],
           generationConfig: { maxOutputTokens: Math.max(maxTokens, 800) + 1500, responseMimeType: "application/json" },
         }),
       });
@@ -39,9 +39,9 @@ async function askGeminiJson(key: string, instructions: string, user: string, ma
   throw new OpenAIError(lastStatus, "gemini failed");
 }
 
-export async function askOpenAIJson(instructions: string, user: string, maxTokens = 4000): Promise<string> {
+export async function askOpenAIJson(instructions: string, user: string, maxTokens = 4000, jsonHint = "(JSON으로 답해 주세요.)"): Promise<string> {
   const geminiKey = (process.env["GEMINI_API_KEY"] || process.env["GOOGLE_API_KEY"])?.trim();
-  if (geminiKey) return askGeminiJson(geminiKey, instructions, user, maxTokens);
+  if (geminiKey) return askGeminiJson(geminiKey, instructions, user, maxTokens, jsonHint);
 
   const apiKey = process.env["OPENAI_API_KEY"];
   if (!apiKey) throw new OpenAIError(500, "missing key");
@@ -54,7 +54,7 @@ export async function askOpenAIJson(instructions: string, user: string, maxToken
       reasoning: { effort: "low" },
       max_output_tokens: maxTokens,
       text: { format: { type: "json_object" } },
-      input: [{ role: "user", content: `${user}\n(JSON으로 답해 주세요.)` }],
+      input: [{ role: "user", content: `${user}\n${jsonHint}` }],
     }),
   });
   if (!res.ok) {

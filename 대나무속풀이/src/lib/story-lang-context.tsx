@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+﻿import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   parseStorySlug,
@@ -6,6 +6,7 @@ import {
   storyPathForLang,
   type StoryLang,
 } from "./story-i18n";
+import { detectDeviceLang, getDict, isSiteLang } from "./site-i18n";
 
 export const LANG_LABELS: Record<StoryLang, { label: string; flag: string }> = {
   ko: { label: "한국어", flag: "🇰🇷" },
@@ -52,14 +53,20 @@ export function StoryLangProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) as StoryLang | null;
-      if (saved && SUPPORTED.includes(saved)) {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (isSiteLang(saved)) {
         setLangState(saved);
+      } else {
+        setLangState(detectDeviceLang());
       }
     } catch {
       // ignore
     }
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.lang = getDict(lang).htmlLang;
+  }, [lang]);
 
   const setLang = (next: StoryLang, opts?: { navigate?: boolean }) => {
     setLangState(next);
@@ -93,6 +100,12 @@ export function useStoryLang() {
   return useContext(StoryLangContext);
 }
 
+/** 현재 언어의 번역 사전. const { t, lang } = useT(); t.home.submit */
+export function useT() {
+  const { lang } = useStoryLang();
+  return { t: getDict(lang), lang };
+}
+
 export function LanguageSelector() {
   const { lang, setLang } = useStoryLang();
   const [open, setOpen] = useState(false);
@@ -102,7 +115,7 @@ export function LanguageSelector() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="언어 변경 / Change language"
+        aria-label={getDict(lang).langAria}
         className="flex items-center gap-1.5 rounded-full border border-border/80 bg-card/60 px-2.5 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
       >
         <span>{LANG_LABELS[lang].flag}</span>
