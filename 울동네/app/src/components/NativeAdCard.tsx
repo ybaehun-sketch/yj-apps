@@ -30,24 +30,27 @@ export const NativeAdCard = memo(function NativeAdCard({ isDark = false }: Nativ
     return () => clearTimeout(timer);
   }, []);
 
-  // 웹 브라우저 환경이거나 광고 로드 실패 또는 초기화 전에는 공간을 차지하지 않음
-  if (Platform.OS === 'web' || !canRender || adFailed) {
+  // 웹 브라우저 환경에서는 노출하지 않음
+  if (Platform.OS === 'web') {
     return null;
   }
 
+  // 초기 0.3초 대기 중이거나 광고 로드 실패 시에도 고정 높이 틀을 유지해 카드 출렁임 방지
   return (
     <View style={[styles.container, isDark && styles.containerDark]}>
       <View style={styles.adWrapper}>
-        <BannerAd
-          unitId={AD_UNIT_ID}
-          size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-          requestOptions={{
-            requestNonPersonalizedAdsOnly: true
-          }}
-          onAdFailedToLoad={() => {
-            setAdFailed(true);
-          }}
-        />
+        {canRender && !adFailed ? (
+          <BannerAd
+            unitId={AD_UNIT_ID}
+            size={BannerAdSize.BANNER}
+            requestOptions={{
+              requestNonPersonalizedAdsOnly: true
+            }}
+            onAdFailedToLoad={() => {
+              setAdFailed(true);
+            }}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -61,7 +64,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#ffffff',
-    minHeight: 68,
+    height: 68,
     // 은은한 소프트 섀도우로 아래 카드들과 조화 유지
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1 },
@@ -73,7 +76,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1e222a'
   },
   adWrapper: {
-    minHeight: 60,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%'
