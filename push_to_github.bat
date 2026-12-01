@@ -20,18 +20,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if exist "회사홈페이지\.git" (
+    echo [정리] 예전 회사홈페이지 단독 보관함 연결 기록을 정리합니다...
+    rmdir /s /q "회사홈페이지\.git"
+)
+
 call :push_repo "." "YJ Studio 통합 앱 보관함" "sync: update yj-apps"
 if errorlevel 1 goto :fail
 
-if exist "회사홈페이지\.git" (
-    echo.
-    call :push_repo "회사홈페이지" "회사홈페이지(yjstudio-digital-craft)" "sync: update 회사홈페이지"
-    if errorlevel 1 goto :fail
-)
-
 echo.
 echo ====================================================
-echo  SUCCESS! 모든 앱과 회사 홈페이지가 안전하게 올라갔습니다!
+echo  SUCCESS! 모든 앱과 회사 홈페이지(통합관제본부)가 안전하게 올라갔습니다!
 echo ====================================================
 echo.
 pause

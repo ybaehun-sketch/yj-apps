@@ -1,30 +1,6 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# 회사홈페이지 · 통합관제본부 운영 지침
 
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+- 이 프로젝트는 **러버블(Lovable) 편집기 연동을 종료**하고, `C:\dev\yj-apps` 통합 보관함(`yj-apps`) 하나로만 단일 관리한다.
+- 이 폴더 안에 별도 단독 보관함(`.git`)을 두지 않으며, `pull_from_github.bat` / `push_to_github.bat`을 통해 통합 보관함 기준으로만 동기화한다.
+- 모든 비밀키(관리자 비밀번호, 원격 앱 연결 키, 알림 봇 토큰, 구글 플레이 키 등)는 저장소에 올리지 않고 `C:\dev\yj-apps\비밀키\회사홈페이지\`에 중앙 보관한다.
+- 상위 폴더 `C:\dev\yj-apps\AGENTS.md`의 YJ 스튜디오 수석 비서실장 업무 규칙을 항상 따른다.

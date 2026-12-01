@@ -7,18 +7,17 @@ echo  온라인 금고(GitHub) → YJ Studio 통합 앱 보관함 내려받기
 echo ====================================================
 echo.
 
+if exist "회사홈페이지\.git" (
+    echo [정리] 예전 회사홈페이지 단독 보관함 연결 기록을 정리합니다...
+    rmdir /s /q "회사홈페이지\.git"
+)
+
 call :pull_repo "." "YJ Studio 통합 앱 보관함"
 if errorlevel 1 goto :fail
 
-if exist "회사홈페이지\.git" (
-    echo.
-    call :pull_repo "회사홈페이지" "회사홈페이지(yjstudio-digital-craft)"
-    if errorlevel 1 goto :fail
-)
-
 echo.
 echo ====================================================
-echo  SUCCESS! 모든 앱과 회사 홈페이지가 최신 상태로 동기화되었습니다!
+echo  SUCCESS! 모든 앱과 회사 홈페이지(통합관제본부)가 최신 상태로 동기화되었습니다!
 echo ====================================================
 echo.
 pause
