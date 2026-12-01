@@ -78,7 +78,7 @@ export async function remoteListPosts(appKey: string): Promise<{
     const [{ data: posts, error }, { data: targets }] = await Promise.all([
       client
         .from("uldongne_welfare_posts")
-        .select("id, region_sido, region_sigungu, org_name, app_title, blog_title, blog_content_md, blog_status, created_at")
+        .select("id, region_sido, region_sigungu, org_name, app_title, blog_title, blog_content_md, blog_status, blog_published_at, created_at")
         .in("blog_status", ["draft", "published"])
         .order("created_at", { ascending: false })
         .limit(40),
@@ -87,15 +87,18 @@ export async function remoteListPosts(appKey: string): Promise<{
 
     if (error) throw new Error(`울동네 데이터를 불러오지 못했어요: ${error.message}`);
 
-    const items: UnifiedPostItem[] = (posts ?? []).map((p) => ({
-      id: String(p.id),
-      title: String(p.blog_title || p.app_title || "제목 없음"),
-      description: `${p.region_sido ?? ""} ${p.region_sigungu ?? ""} · ${p.org_name ?? ""}`.trim(),
-      body: String(p.blog_content_md || ""),
-      published: p.blog_status === "published",
-      updatedAt: String(p.created_at ?? ""),
-      extraMeta: p.blog_status === "draft" ? "초안 대기중" : "발행 완료",
-    }));
+    const items: UnifiedPostItem[] = (posts ?? []).map((p) => {
+      const isPublished = p.blog_status === "published";
+      return {
+        id: String(p.id),
+        title: String(p.blog_title || p.app_title || "제목 없음"),
+        description: `${p.region_sido ?? ""} ${p.region_sigungu ?? ""} · ${p.org_name ?? ""}`.trim(),
+        body: String(p.blog_content_md || ""),
+        published: isPublished,
+        updatedAt: String((isPublished ? p.blog_published_at : null) || p.created_at || ""),
+        extraMeta: isPublished ? "발행 완료" : "초안 대기중",
+      };
+    });
 
     const targetList = targets ?? [];
     return {
@@ -430,4 +433,266 @@ export async function remoteListUldongneBriefings(limit = 60): Promise<UldongneP
 
   if (error) throw new Error(`울동네 순찰 브리핑을 불러오지 못했어요: ${error.message}`);
   return (data ?? []) as UldongnePatrolBriefing[];
+}
+
+async function fetchPageTitleQuick(targetUrl: string): Promise<string> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(targetUrl, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return "";
+    const html = await res.text();
+    const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return m?.[1]
+      ? m[1]
+          .replace(/&gt;/gi, ">")
+          .replace(/&lt;/gi, "<")
+          .replace(/&amp;/gi, "&")
+          .replace(/\s+/g, " ")
+          .trim()
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+async function inferUldongneBoardName(
+  targetUrl: string,
+  sigungu: string,
+  isFamilynet: boolean,
+): Promise<string> {
+  if (isFamilynet && targetUrl.includes("/receipt/list.do")) {
+    return `${sigungu}가족센터 프로그램홍보`;
+  }
+  const title = await fetchPageTitleQuick(targetUrl);
+  if (title) {
+    const segments = title
+      .split(/[|>|\-/]/)
+      .map((s) => s.replace(/목록|홈페이지|누리집/g, "").trim())
+      .filter(
+        (s) =>
+          s.length >= 2 &&
+          !s.includes(sigungu) &&
+          !s.includes("시청") &&
+          !s.includes("군청") &&
+          !s.includes("구청"),
+      );
+    const boardLabel = segments[0];
+    if (boardLabel) {
+      return isFamilynet ? `${sigungu}가족센터 ${boardLabel}` : `${sigungu} ${boardLabel}`;
+    }
+  }
+  return isFamilynet ? `${sigungu}가족센터 게시판` : `${sigungu} 새 게시판`;
+}
+
+export async function remoteAddUldongneTarget(input: {
+  region_sido: string;
+  region_sigungu: string;
+  target_url: string;
+  org_name?: string | undefined;
+}): Promise<UldongneCrawlTarget> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) throw new Error("울동네 원격 연결이 설정되지 않았습니다.");
+
+  const trimmedUrl = input.target_url.trim();
+  try {
+    new URL(trimmedUrl);
+  } catch {
+    throw new Error("올바른 주소(http:// 또는 https://)를 입력해 주세요.");
+  }
+
+  const sido = input.region_sido.trim();
+  const sigungu = input.region_sigungu.trim();
+  const isFamilynet = trimmedUrl.includes("familynet.or.kr");
+  const sourceType = isFamilynet ? "FAMILYNET" : "WEB_BOARD";
+
+  const { data: regionRows } = await client
+    .from("uldongne_crawl_targets")
+    .select("region_code")
+    .eq("region_sido", sido)
+    .eq("region_sigungu", sigungu)
+    .limit(1);
+
+  const regionCode = (regionRows?.[0]?.region_code as string | undefined) || "00000";
+  const orgName = input.org_name?.trim() || (await inferUldongneBoardName(trimmedUrl, sigungu, isFamilynet));
+
+  const { data, error } = await client
+    .from("uldongne_crawl_targets")
+    .insert({
+      region_sido: sido,
+      region_sigungu: sigungu,
+      region_code: regionCode,
+      org_name: orgName,
+      source_type: sourceType,
+      target_url: trimmedUrl,
+      status: "active",
+      fail_count: 0,
+    })
+    .select("id, region_sido, region_sigungu, region_code, org_name, source_type, target_url, status, fail_count, last_item_title, last_checked_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(`게시판 추가에 실패했어요: ${error?.message ?? "알 수 없는 오류"}`);
+  }
+  return data as UldongneCrawlTarget;
+}
+
+export async function remoteUpdateUldongneTarget(input: {
+  id: string;
+  org_name?: string | undefined;
+  target_url: string;
+}): Promise<UldongneCrawlTarget> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) throw new Error("울동네 원격 연결이 설정되지 않았습니다.");
+
+  const trimmedUrl = input.target_url.trim();
+  try {
+    new URL(trimmedUrl);
+  } catch {
+    throw new Error("올바른 주소(http:// 또는 https://)를 입력해 주세요.");
+  }
+
+  const patch: Record<string, unknown> = {
+    target_url: trimmedUrl,
+    status: "active",
+    fail_count: 0,
+    last_item_title: null,
+  };
+  if (input.org_name?.trim()) {
+    patch["org_name"] = input.org_name.trim();
+  }
+
+  const { data, error } = await client
+    .from("uldongne_crawl_targets")
+    .update(patch)
+    .eq("id", input.id)
+    .select("id, region_sido, region_sigungu, region_code, org_name, source_type, target_url, status, fail_count, last_item_title, last_checked_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(`게시판 수정에 실패했어요: ${error?.message ?? "알 수 없는 오류"}`);
+  }
+  return data as UldongneCrawlTarget;
+}
+
+export async function remoteTogglePauseUldongneTarget(input: {
+  id: string;
+  status: "active" | "paused";
+}): Promise<UldongneCrawlTarget> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) throw new Error("울동네 원격 연결이 설정되지 않았습니다.");
+
+  const patch: Record<string, unknown> =
+    input.status === "active"
+      ? { status: "active", fail_count: 0 }
+      : { status: "paused" };
+
+  const { data, error } = await client
+    .from("uldongne_crawl_targets")
+    .update(patch)
+    .eq("id", input.id)
+    .select("id, region_sido, region_sigungu, region_code, org_name, source_type, target_url, status, fail_count, last_item_title, last_checked_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(`상태 변경에 실패했어요: ${error?.message ?? "알 수 없는 오류"}`);
+  }
+  return data as UldongneCrawlTarget;
+}
+
+export async function remoteDeleteUldongneTarget(id: string): Promise<{ ok: true }> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) throw new Error("울동네 원격 연결이 설정되지 않았습니다.");
+
+  const { error } = await client.from("uldongne_crawl_targets").delete().eq("id", id);
+  if (error) {
+    throw new Error(`게시판 삭제에 실패했어요: ${error.message}`);
+  }
+  return { ok: true };
+}
+
+export interface UldongneAppPostItem {
+  id: string;
+  region_sido: string;
+  region_sigungu: string;
+  org_name: string;
+  category: string;
+  app_title: string;
+  app_summary_3lines: string;
+  source_url: string;
+  ai_confidence: number;
+  app_status: "pending" | "published" | "hidden";
+  app_published_at: string | null;
+  created_at: string;
+}
+
+export async function remoteListUldongneAppPosts(): Promise<{
+  publishedItems: UldongneAppPostItem[];
+  pendingItems: UldongneAppPostItem[];
+}> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) return { publishedItems: [], pendingItems: [] };
+
+  const selectCols =
+    "id, region_sido, region_sigungu, org_name, category, app_title, app_summary_3lines, source_url, ai_confidence, app_status, app_published_at, created_at";
+
+  const [publishedRes, pendingRes] = await Promise.all([
+    client
+      .from("uldongne_welfare_posts")
+      .select(selectCols)
+      .eq("app_status", "published")
+      .order("app_published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(50),
+    client
+      .from("uldongne_welfare_posts")
+      .select(selectCols)
+      .eq("app_status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  if (publishedRes.error) {
+    throw new Error(`앱 발행 목록을 불러오지 못했어요: ${publishedRes.error.message}`);
+  }
+  if (pendingRes.error) {
+    throw new Error(`앱 검수 대기 목록을 불러오지 못했어요: ${pendingRes.error.message}`);
+  }
+
+  return {
+    publishedItems: (publishedRes.data ?? []) as UldongneAppPostItem[],
+    pendingItems: (pendingRes.data ?? []) as UldongneAppPostItem[],
+  };
+}
+
+export async function remoteUpdateUldongneAppPostStatus(input: {
+  id: string;
+  app_status: "published" | "hidden";
+}): Promise<{ ok: true }> {
+  const client = createRemoteSupabase("ULDONGNE");
+  if (!client) throw new Error("울동네 원격 연결이 설정되지 않았습니다.");
+
+  const patch: Record<string, unknown> = {
+    app_status: input.app_status,
+  };
+  if (input.app_status === "published") {
+    patch["app_published_at"] = new Date().toISOString();
+  }
+
+  const { error } = await client
+    .from("uldongne_welfare_posts")
+    .update(patch)
+    .eq("id", input.id);
+
+  if (error) {
+    throw new Error(`앱 소식 상태 변경에 실패했어요: ${error.message}`);
+  }
+  return { ok: true };
 }

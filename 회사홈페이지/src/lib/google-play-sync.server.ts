@@ -54,6 +54,8 @@ async function resolveBucketName(): Promise<string | null> {
     const path = await import("node:path");
     const candidates = [
       path.resolve(process.cwd(), ".env.local"),
+      path.resolve(process.cwd(), "..", "..", "비밀키", "회사홈페이지", "google-play.env"),
+      "D:\\projects\\비밀키\\회사홈페이지\\google-play.env",
       "C:\\dev\\yj-apps\\비밀키\\회사홈페이지\\google-play.env",
     ];
     for (const file of candidates) {
@@ -92,6 +94,8 @@ export async function resolveServiceAccount(): Promise<ServiceAccountKey | null>
     const path = await import("node:path");
     const candidates = [
       path.resolve(process.cwd(), ".google-play-reader.local.json"),
+      path.resolve(process.cwd(), "..", "..", "비밀키", "회사홈페이지", "google-play-reader.json"),
+      "D:\\projects\\비밀키\\회사홈페이지\\google-play-reader.json",
       "C:\\dev\\yj-apps\\비밀키\\회사홈페이지\\google-play-reader.json",
     ];
     for (const file of candidates) {

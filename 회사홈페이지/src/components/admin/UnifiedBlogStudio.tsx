@@ -31,6 +31,7 @@ import {
   hubGetMultilangBundle,
   hubLearnStyleFromEdit,
   hubListRemotePosts,
+  hubListUldongneAppPosts,
   hubListUldongneBriefings,
   hubListUldongneTargets,
   hubOneClickPublishPost,
@@ -39,6 +40,7 @@ import {
   hubSaveMultilangBundle,
   hubSaveRemotePost,
   hubTranslateBlogPost,
+  hubUpdateUldongneAppPostStatus,
 } from "@/lib/admin-hub.functions";
 import { UldongnePatrolBriefingModal } from "./UldongnePatrolBriefingModal";
 import { UldongnePatrolModal } from "./UldongnePatrolModal";
@@ -73,11 +75,15 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
   const [selectedKey, setSelectedKey] = useState(blogApps[0]?.key ?? "uldongne");
   const [patrolModalOpen, setPatrolModalOpen] = useState(false);
   const [briefingModalOpen, setBriefingModalOpen] = useState(false);
+  const [appPanelMode, setAppPanelMode] = useState<"published" | "pending" | null>(null);
+  const [busyAppPostId, setBusyAppPostId] = useState<string | null>(null);
   const activeApp = blogApps.find((a) => a.key === selectedKey) ?? blogApps[0];
 
   const listFn = useServerFn(hubListRemotePosts);
   const listTargetsFn = useServerFn(hubListUldongneTargets);
   const listBriefingsFn = useServerFn(hubListUldongneBriefings);
+  const listUldongneAppPostsFn = useServerFn(hubListUldongneAppPosts);
+  const updateUldongneAppPostStatusFn = useServerFn(hubUpdateUldongneAppPostStatus);
   const freshnessFn = useServerFn(hubGetBlogFreshness);
   const saveFn = useServerFn(hubSaveRemotePost);
   const deleteFn = useServerFn(hubDeleteRemotePost);
@@ -130,6 +136,32 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
     queryFn: () => listBriefingsFn(),
     enabled: selectedKey === "uldongne" && briefingModalOpen,
   });
+
+  const {
+    data: uldongneAppPosts,
+    isLoading: appPostsLoading,
+  } = useQuery({
+    queryKey: ["hub-uldongne-app-posts"],
+    queryFn: () => listUldongneAppPostsFn(),
+    enabled: selectedKey === "uldongne",
+  });
+
+  async function handleUldongneAppPostAction(id: string, nextStatus: "published" | "hidden") {
+    setBusyAppPostId(id);
+    try {
+      await updateUldongneAppPostStatusFn({ data: { id, app_status: nextStatus } });
+      toast.success(
+        nextStatus === "published"
+          ? "울동네 앱에 소식을 발행했습니다."
+          : "울동네 앱 목록에서 숨김 처리했습니다.",
+      );
+      await qc.invalidateQueries({ queryKey: ["hub-uldongne-app-posts"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "상태 변경에 실패했습니다.");
+    } finally {
+      setBusyAppPostId(null);
+    }
+  }
 
   const [form, setForm] = useState(emptyForm);
   const [topic, setTopic] = useState("");
@@ -357,11 +389,15 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
       });
       qc.invalidateQueries({ queryKey: ["hub-remote-posts", selectedKey] });
       qc.invalidateQueries({ queryKey: ["hub-blog-freshness"] });
-      toast.success(
-        isUldongne
-          ? `${activeApp?.name} 글을 원클릭 작성·검수·발행했어요!`
-          : `${activeApp?.name} 글을 원클릭 작성·검수·4개 국어 번역 및 발행했어요!`,
-      );
+      if (res.translationWarning) {
+        toast.warning(res.translationWarning);
+      } else {
+        toast.success(
+          isUldongne
+            ? `${activeApp?.name} 글을 원클릭 작성·검수·발행했어요!`
+            : `${activeApp?.name} 글을 원클릭 작성·검수·4개 국어 번역 및 발행했어요!`,
+        );
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "원클릭 발행에 실패했어요.");
     } finally {
@@ -544,30 +580,184 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
 
       {/* 울동네 순찰 요약 */}
       {isUldongne && data?.patrolSummary && (
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm">
-          <span>
-            전체 복지 수집처: <strong className="text-foreground">{data.patrolSummary.total}곳</strong>
-          </span>
-          <span>
-            오류 수집처:{" "}
-            <strong className={data.patrolSummary.errorCount > 0 ? "text-destructive" : "text-emerald-600"}>
-              {data.patrolSummary.errorCount}곳
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setPatrolModalOpen(true)}
-            className="rounded-lg border border-[#d2e3fc] bg-[#f8fbff] px-3.5 py-1.5 text-xs font-semibold text-[#1a73e8] transition hover:bg-[#e8f0fe]"
-          >
-            순찰지역 테이블 보기 ({data.patrolSummary.total}곳)
-          </button>
-          <button
-            type="button"
-            onClick={() => setBriefingModalOpen(true)}
-            className="rounded-lg border border-[#dadce0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3c4043] transition hover:bg-[#f1f3f4]"
-          >
-            순찰 현황 브리핑
-          </button>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+            <span>
+              전체 복지 수집처: <strong className="text-foreground">{data.patrolSummary.total}곳</strong>
+            </span>
+            <span>
+              오류 수집처:{" "}
+              <strong className={data.patrolSummary.errorCount > 0 ? "text-destructive" : "text-emerald-600"}>
+                {data.patrolSummary.errorCount}곳
+              </strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPatrolModalOpen(true)}
+              className="rounded-lg border border-[#d2e3fc] bg-[#f8fbff] px-3.5 py-1.5 text-xs font-semibold text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+            >
+              순찰지역 테이블 보기 ({data.patrolSummary.total}곳)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBriefingModalOpen(true)}
+              className="rounded-lg border border-[#dadce0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3c4043] transition hover:bg-[#f1f3f4]"
+            >
+              순찰 현황 브리핑
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppPanelMode((prev) => (prev === "published" ? null : "published"))}
+              className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
+                appPanelMode === "published"
+                  ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1a73e8]"
+                  : "border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4]"
+              }`}
+            >
+              앱 전용 발행 목록 ({uldongneAppPosts?.publishedItems.length ?? 0}건){" "}
+              {appPanelMode === "published" ? "▴" : "▾"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppPanelMode((prev) => (prev === "pending" ? null : "pending"))}
+              className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
+                appPanelMode === "pending"
+                  ? "border-[#b06000] bg-[#fef7e0] text-[#b06000]"
+                  : (uldongneAppPosts?.pendingItems.length ?? 0) > 0
+                    ? "border-[#feefc3] bg-[#fef7e0]/60 text-[#b06000] hover:bg-[#fef7e0]"
+                    : "border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4]"
+              }`}
+            >
+              발행 검수 대기 목록 ({uldongneAppPosts?.pendingItems.length ?? 0}건){" "}
+              {appPanelMode === "pending" ? "▴" : "▾"}
+            </button>
+          </div>
+
+          {appPanelMode && (
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-foreground">
+                  {appPanelMode === "published"
+                    ? `앱 전용 발행 목록 (${uldongneAppPosts?.publishedItems.length ?? 0}건)`
+                    : `발행 검수 대기 목록 (${uldongneAppPosts?.pendingItems.length ?? 0}건)`}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setAppPanelMode(null)}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  접기 ▴
+                </button>
+              </div>
+
+              {appPostsLoading ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">목록을 불러오는 중입니다...</p>
+              ) : (() => {
+                const list =
+                  appPanelMode === "published"
+                    ? (uldongneAppPosts?.publishedItems ?? [])
+                    : (uldongneAppPosts?.pendingItems ?? []);
+
+                if (list.length === 0) {
+                  return (
+                    <div className="rounded-lg border border-dashed border-border bg-muted/20 py-6 text-center text-xs text-muted-foreground">
+                      {appPanelMode === "published"
+                        ? "현재 앱에 발행된 소식이 없습니다."
+                        : "현재 검수 대기 중인 앱 소식이 없습니다."}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="max-h-[380px] divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background">
+                    {list.map((post) => {
+                      const dateSrc =
+                        appPanelMode === "published"
+                          ? post.app_published_at || post.created_at
+                          : post.created_at;
+                      const dateObj = new Date(dateSrc);
+                      const shortDate = Number.isNaN(dateObj.getTime())
+                        ? ""
+                        : `${String(dateObj.getMonth() + 1).padStart(2, "0")}.${String(dateObj.getDate()).padStart(2, "0")}`;
+
+                      return (
+                        <div key={post.id} className="flex flex-wrap items-start justify-between gap-3 p-3.5 text-xs">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-semibold ${
+                                  appPanelMode === "published"
+                                    ? "bg-[#e8f0fe] text-[#1a73e8]"
+                                    : "bg-[#fef7e0] text-[#b06000]"
+                                }`}
+                              >
+                                {post.region_sigungu || post.region_sido}
+                              </span>
+                              <span>{post.category}</span>
+                              <span>확신도 {post.ai_confidence}점</span>
+                              <span>· {post.org_name}</span>
+                              {shortDate && (
+                                <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
+                                  {shortDate} {appPanelMode === "published" ? "발행" : "수집"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-semibold text-foreground">{post.app_title}</div>
+                            {post.app_summary_3lines && (
+                              <p className="line-clamp-2 whitespace-pre-line text-[11px] text-muted-foreground">
+                                {post.app_summary_3lines}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {post.source_url && (
+                              <a
+                                href={post.source_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded border border-border bg-white px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                              >
+                                원문 ↗
+                              </a>
+                            )}
+                            {appPanelMode === "pending" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyAppPostId === post.id}
+                                  onClick={() => void handleUldongneAppPostAction(post.id, "published")}
+                                  className="rounded bg-[#1a73e8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50"
+                                >
+                                  앱에 발행
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAppPostId === post.id}
+                                  onClick={() => void handleUldongneAppPostAction(post.id, "hidden")}
+                                  className="rounded border border-border bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+                                >
+                                  제외
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyAppPostId === post.id}
+                                onClick={() => void handleUldongneAppPostAction(post.id, "hidden")}
+                                className="rounded border border-border bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+                              >
+                                앱에서 숨기기
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
         </div>
       )}
 
@@ -974,42 +1164,67 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
                 {data?.connected ? "등록된 글이 없습니다." : "연결 열쇠를 등록하면 글 목록이 나타납니다."}
               </p>
             )}
-            {data?.items.map((item) => (
-              <div
-                key={item.id}
-                className={`rounded-lg border p-3 transition-colors ${
-                  form.id === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    className="flex-1 text-left"
-                    onClick={() => handleSelectPost(item)}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {item.published ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      ) : (
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      )}
-                      <span className="line-clamp-1 text-sm font-medium">{item.title}</span>
-                    </div>
-                    {item.description && (
-                      <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    title="삭제"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+            {data?.items.map((item) => {
+              const shortDate = (() => {
+                if (!item.updatedAt) return "";
+                const d = new Date(item.updatedAt);
+                if (Number.isNaN(d.getTime())) return "";
+                const nowYear = new Date().getFullYear();
+                const yy = String(d.getFullYear()).slice(-2);
+                const mm = String(d.getMonth() + 1).padStart(2, "0");
+                const dd = String(d.getDate()).padStart(2, "0");
+                const dateStr = d.getFullYear() === nowYear ? `${mm}.${dd}` : `${yy}.${mm}.${dd}`;
+                return `${dateStr} ${item.published ? "발행" : "초안"}`;
+              })();
+
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-lg border p-3 transition-colors ${
+                    form.id === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left"
+                      onClick={() => handleSelectPost(item)}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {item.published ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        ) : (
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        )}
+                        <span className="line-clamp-1 text-sm font-medium">{item.title}</span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="line-clamp-1 flex-1">{item.description || "\u00A0"}</span>
+                        {shortDate && (
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                              item.published
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {shortDate}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.id)}
+                      className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      title="삭제"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

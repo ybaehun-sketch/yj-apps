@@ -1,5 +1,5 @@
 ﻿param(
-  [ValidateSet("Home", "Office")]
+  [ValidateSet("Home", "Office", "Laptop")]
   [string]$Mode = "Home"
 )
 
@@ -24,6 +24,14 @@ if ($Mode -eq "Office") {
   $timeMorning = "11:20"
   $timeAfternoon = "17:20"
   $timeRelay = "18:27"
+} elseif ($Mode -eq "Laptop") {
+  # 노트북: 집(11:10)·회사(11:20)가 모두 꺼져 있을 때만 이어받도록 20분 차이 적용 (11:30 / 17:30)
+  $tnMorning = "Uldongne_Patrol_Laptop_1130"
+  $tnAfternoon = "Uldongne_Patrol_Laptop_1730"
+  $tnRelay = "YJ_Uldongne_Korean_Relay_Laptop"
+  $timeMorning = "11:30"
+  $timeAfternoon = "17:30"
+  $timeRelay = "18:37"
 } else {
   # 집 컴퓨터: 기존 표준 시간 (11:10 / 17:10 / 18:17)
   $tnMorning = "Uldongne_Patrol_1110"

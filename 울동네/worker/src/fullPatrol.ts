@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   if (!force && !sigungu && !targetId) {
     const recent = await checkRecentPatrolCompleted(env, {
       patrolType: koreanRelay ? 'reserve' : 'main',
-      maxAgeMinutes: 45
+      maxAgeMinutes: 60
     });
     if (recent.completed && recent.row) {
       console.log(

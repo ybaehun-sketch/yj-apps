@@ -91,6 +91,77 @@ export const hubDeleteRemotePost = createServerFn({ method: "POST" })
     return remoteDeletePost(data.appKey, data.id);
   });
 
+function sanitizeJsonStringLiterals(raw: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!;
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      out += ch;
+      continue;
+    }
+    if (inString) {
+      const code = ch.charCodeAt(0);
+      if (ch === "\n") {
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        out += "\\r";
+        continue;
+      }
+      if (ch === "\t") {
+        out += "\\t";
+        continue;
+      }
+      if (code < 0x20) {
+        continue;
+      }
+    }
+    out += ch;
+  }
+
+  return out;
+}
+
+function parseGeminiJsonSafely<T>(cleaned: string): T {
+  const candidates = [cleaned];
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    candidates.push(cleaned.slice(start, end + 1));
+  }
+
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate) as T;
+    } catch {
+      // try sanitized version
+    }
+    try {
+      return JSON.parse(sanitizeJsonStringLiterals(candidate)) as T;
+    } catch {
+      // try next candidate
+    }
+  }
+
+  console.error("[블로그 AI JSON 파싱 실패]", cleaned.slice(0, 300));
+  throw new Error("AI 응답 형식을 해석하지 못했어요. 다시 한 번 시도해 주세요.");
+}
+
 async function callBlogGeminiJson<T>(promptText: string, estimatedWon: number): Promise<T> {
   const { ensureLocalEnvLoaded } = await import("./server-env.server");
   await ensureLocalEnvLoaded();
@@ -106,21 +177,35 @@ async function callBlogGeminiJson<T>(promptText: string, estimatedWon: number): 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: promptText }] }],
-        generationConfig: { responseMimeType: "application/json" },
+        generationConfig: {
+          responseMimeType: "application/json",
+          maxOutputTokens: 8192,
+        },
       }),
     },
   );
 
-  if (!res.ok) throw new Error("AI 요청이 실패했어요.");
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("[블로그 AI 요청 실패]", res.status, errText.slice(0, 300));
+    throw new Error("AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요.");
+  }
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
   const raw = json.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!raw) throw new Error("AI 응답이 비어 있어요.");
 
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
   const { recordEstimatedAiSpend } = await import("./ai-key-monitor.server");
   await recordEstimatedAiSpend("studio", estimatedWon);
-  return JSON.parse(raw) as T;
+
+  return parseGeminiJsonSafely<T>(cleaned);
 }
 
 export const hubGetBlogAiSettings = createServerFn({ method: "POST" })
@@ -255,15 +340,19 @@ const localizedPostSchema = z.object({
   body: z.string(),
 });
 
-async function translateToThreeLanguages(input: {
-  title: string;
-  description?: string | undefined;
-  body: string;
-}) {
+const LANG_LABELS: Record<"en" | "ja" | "zhTW", string> = {
+  en: "영어(English)",
+  ja: "일본어(日本語)",
+  zhTW: "대만 중국어 번체(繁體中文, 반드시 번체자 사용)",
+};
+
+async function translateSingleLanguage(
+  lang: "en" | "ja" | "zhTW",
+  input: { title: string; description?: string | undefined; body: string },
+) {
   const translatePrompt = `당신은 YJ 스튜디오의 글로벌 콘텐츠 현지화 팀입니다.
-아래 한국어 블로그 글을 영어(en), 일본어(ja), 대만 중국어 번체(zhTW) 3개 언어로 자연스럽게 현지화 번역해 주세요.
-- 단순 직역이 아니라, 각 언어권 독자가 읽기 편하고 검색하기 좋은 자연스러운 어투와 마크다운 구조를 유지하세요.
-- 대만 중국어는 반드시 번체자(繁體中文)로 작성하세요.
+아래 한국어 블로그 글을 ${LANG_LABELS[lang]}로 자연스럽게 현지화 번역해 주세요.
+- 단순 직역이 아니라, 해당 언어권 독자가 읽기 편하고 검색하기 좋은 자연스러운 어투와 마크다운 구조를 유지하세요.
 
 [원문]
 제목: ${input.title}
@@ -272,35 +361,33 @@ async function translateToThreeLanguages(input: {
 ${input.body}
 
 반드시 아래 JSON 형식으로만 답해 주세요:
-{
-  "en": {"title": "...", "description": "...", "body": "..."},
-  "ja": {"title": "...", "description": "...", "body": "..."},
-  "zhTW": {"title": "...", "description": "...", "body": "..."}
-}`;
+{"title": "...", "description": "...", "body": "..."}`;
 
   const parsed = await callBlogGeminiJson<{
-    en?: { title?: string; description?: string; body?: string };
-    ja?: { title?: string; description?: string; body?: string };
-    zhTW?: { title?: string; description?: string; body?: string };
-  }>(translatePrompt, 5);
+    title?: string;
+    description?: string;
+    body?: string;
+  }>(translatePrompt, 2);
 
   return {
-    en: {
-      title: parsed.en?.title || input.title,
-      description: parsed.en?.description || "",
-      body: parsed.en?.body || "",
-    },
-    ja: {
-      title: parsed.ja?.title || input.title,
-      description: parsed.ja?.description || "",
-      body: parsed.ja?.body || "",
-    },
-    zhTW: {
-      title: parsed.zhTW?.title || input.title,
-      description: parsed.zhTW?.description || "",
-      body: parsed.zhTW?.body || "",
-    },
+    title: parsed.title || input.title,
+    description: parsed.description || "",
+    body: parsed.body || "",
   };
+}
+
+async function translateToThreeLanguages(input: {
+  title: string;
+  description?: string | undefined;
+  body: string;
+}) {
+  const [en, ja, zhTW] = await Promise.all([
+    translateSingleLanguage("en", input),
+    translateSingleLanguage("ja", input),
+    translateSingleLanguage("zhTW", input),
+  ]);
+
+  return { en, ja, zhTW };
 }
 
 export const hubTranslateBlogPost = createServerFn({ method: "POST" })
@@ -317,6 +404,8 @@ export const hubTranslateBlogPost = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
     const translations = await translateToThreeLanguages({
       title: data.title,
       description: data.description,
@@ -423,16 +512,22 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
     });
 
     let translations: Awaited<ReturnType<typeof translateToThreeLanguages>> | null = null;
+    let translationWarning: string | undefined;
     if (data.includeMultilang) {
-      translations = await translateToThreeLanguages({
-        title: finalTitle,
-        description: finalDesc,
-        body: finalBody,
-      });
-      await saveMultilangBundle(data.appKey, slug, translations);
-      if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
-        const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
-        await remoteSaveMultilangPosts(data.appKey, slug, translations, true);
+      try {
+        translations = await translateToThreeLanguages({
+          title: finalTitle,
+          description: finalDesc,
+          body: finalBody,
+        });
+        await saveMultilangBundle(data.appKey, slug, translations);
+        if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
+          const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
+          await remoteSaveMultilangPosts(data.appKey, slug, translations, true);
+        }
+      } catch (err) {
+        console.error("[원클릭 3개 국어 번역 오류]", err);
+        translationWarning = "한국어 글 작성·검수·발행은 완료되었지만, 3개 국어 번역 중 일시적인 오류가 발생했어요. '4개 국어 동시 번역' 버튼을 눌러 다시 시도해 주세요.";
       }
     }
 
@@ -444,6 +539,7 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
       reviewScore: Math.max(0, Math.min(100, Math.round(Number(reviewed.score ?? 88)))),
       reviewSummary: reviewed.summary || "작성 및 편집장 검수 완료",
       translations,
+      translationWarning,
     };
   });
 
@@ -680,4 +776,143 @@ export const hubDeleteStudioExpenseItem = createServerFn({ method: "POST" })
     await ensureLocalEnvLoaded();
     const { deleteStudioExpenseItem } = await import("./studio-expenses.server");
     return deleteStudioExpenseItem(data.id);
+  });
+
+export const hubRunUldongneManualPatrol = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        targetId: z.string().min(1).optional(),
+        sigungu: z.string().min(1).optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+
+    try {
+      const { startUldongneManualPatrol } = await import("./uldongne-patrol-runner.server");
+      return await startUldongneManualPatrol(data);
+    } catch {
+      return {
+        ok: false as const,
+        error: "클라우드 서버에서는 윈도우 수동 순찰을 실행할 수 없습니다. 내 컴퓨터 미리보기에서 실행해 주세요.",
+      };
+    }
+  });
+
+export const hubGetUldongneManualPatrolStatus = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .handler(async () => {
+    try {
+      const { getUldongneManualPatrolStatus } = await import("./uldongne-patrol-runner.server");
+      return {
+        ok: true as const,
+        state: getUldongneManualPatrolStatus(),
+      };
+    } catch {
+      return {
+        ok: false as const,
+        state: { status: "idle" as const },
+      };
+    }
+  });
+
+export const hubAddUldongneTarget = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        region_sido: z.string().min(1),
+        region_sigungu: z.string().min(1),
+        target_url: z.string().min(1),
+        org_name: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteAddUldongneTarget } = await import("./studio-blocks/remote-bridge.server");
+    return remoteAddUldongneTarget(data);
+  });
+
+export const hubUpdateUldongneTarget = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        org_name: z.string().optional(),
+        target_url: z.string().min(1),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteUpdateUldongneTarget } = await import("./studio-blocks/remote-bridge.server");
+    return remoteUpdateUldongneTarget(data);
+  });
+
+export const hubTogglePauseUldongneTarget = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        status: z.enum(["active", "paused"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteTogglePauseUldongneTarget } = await import("./studio-blocks/remote-bridge.server");
+    return remoteTogglePauseUldongneTarget(data);
+  });
+
+export const hubDeleteUldongneTarget = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteDeleteUldongneTarget } = await import("./studio-blocks/remote-bridge.server");
+    return remoteDeleteUldongneTarget(data.id);
+  });
+
+export const hubListUldongneAppPosts = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .handler(async () => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteListUldongneAppPosts } = await import("./studio-blocks/remote-bridge.server");
+    return remoteListUldongneAppPosts();
+  });
+
+export const hubUpdateUldongneAppPostStatus = createServerFn({ method: "POST" })
+  .middleware([requireAdmin])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        app_status: z.enum(["published", "hidden"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { ensureLocalEnvLoaded } = await import("./server-env.server");
+    await ensureLocalEnvLoaded();
+    const { remoteUpdateUldongneAppPostStatus } = await import("./studio-blocks/remote-bridge.server");
+    return remoteUpdateUldongneAppPostStatus(data);
   });

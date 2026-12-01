@@ -76,10 +76,17 @@ async function resolveExpoToken(): Promise<string | null> {
 
   try {
     const fs = await import("node:fs");
-    const localPath = "C:\\dev\\yj-apps\\비밀키\\울동네\\expo_token.txt";
-    if (fs.existsSync(localPath)) {
-      const token = fs.readFileSync(localPath, "utf8").trim();
-      if (token) return token;
+    const path = await import("node:path");
+    const candidates = [
+      path.resolve(process.cwd(), "..", "..", "비밀키", "울동네", "expo_token.txt"),
+      "D:\\projects\\비밀키\\울동네\\expo_token.txt",
+      "C:\\dev\\yj-apps\\비밀키\\울동네\\expo_token.txt",
+    ];
+    for (const localPath of candidates) {
+      if (fs.existsSync(localPath)) {
+        const token = fs.readFileSync(localPath, "utf8").trim();
+        if (token) return token;
+      }
     }
   } catch {
     // ignore in serverless environments
@@ -93,13 +100,22 @@ async function resolveCloudflareToken(): Promise<string | null> {
 
   try {
     const fs = await import("node:fs");
-    const envFile = "C:\\dev\\yj-apps\\비밀키\\찻잔타로\\.env.local";
-    if (fs.existsSync(envFile)) {
-      const content = fs.readFileSync(envFile, "utf8");
-      for (const line of content.split(/\r?\n/)) {
-        if (line.startsWith("CLOUDFLARE_API_TOKEN=")) {
-          const val = line.slice("CLOUDFLARE_API_TOKEN=".length).trim().replace(/^['"]|['"]$/g, "");
-          if (val) return val;
+    const path = await import("node:path");
+    const candidates = [
+      path.resolve(process.cwd(), ".env.local"),
+      path.resolve(process.cwd(), "..", "..", "비밀키", "찻잔타로", ".env.local"),
+      path.resolve(process.cwd(), "..", "찻잔타로", ".env.local"),
+      "D:\\projects\\비밀키\\찻잔타로\\.env.local",
+      "C:\\dev\\yj-apps\\비밀키\\찻잔타로\\.env.local",
+    ];
+    for (const envFile of candidates) {
+      if (fs.existsSync(envFile)) {
+        const content = fs.readFileSync(envFile, "utf8");
+        for (const line of content.split(/\r?\n/)) {
+          if (line.startsWith("CLOUDFLARE_API_TOKEN=")) {
+            const val = line.slice("CLOUDFLARE_API_TOKEN=".length).trim().replace(/^['"]|['"]$/g, "");
+            if (val) return val;
+          }
         }
       }
     }
