@@ -1,4 +1,5 @@
 import type { BlogCandidateRow, CrawlTarget, Env, WelfarePostInsert } from './types';
+import { normalizeTitleForDedup, normalizeUrlForDedup } from './utils';
 
 function getHeaders(env: Env): HeadersInit {
   return {
@@ -154,6 +155,55 @@ export async function checkPostExists(env: Env, externalId: string): Promise<boo
   }
   const rows = (await res.json()) as Array<{ id: string }>;
   return rows.length > 0;
+}
+
+export interface ExistingPostSignatures {
+  externalIds: Set<string>;
+  normalizedUrls: Set<string>;
+  normalizedTitles: Set<string>;
+}
+
+/**
+ * 특정 기관(target_id)에 이미 수집·저장된 공고들의 식별자(ID/URL/제목)를 한 번에 조회합니다.
+ */
+export async function fetchExistingPostSignatures(
+  env: Env,
+  targetId: string
+): Promise<ExistingPostSignatures> {
+  const url =
+    `${env.SUPABASE_URL}/rest/v1/uldongne_welfare_posts` +
+    `?target_id=eq.${encodeURIComponent(targetId)}` +
+    `&select=external_id,source_url,app_title` +
+    `&order=created_at.desc&limit=300`;
+
+  const res = await fetch(url, { headers: getHeaders(env) });
+  if (!res.ok) {
+    throw new Error(`Supabase fetchExistingPostSignatures failed: ${res.status} ${await res.text()}`);
+  }
+
+  const rows = (await res.json()) as Array<{
+    external_id?: string | null;
+    source_url?: string | null;
+    app_title?: string | null;
+  }>;
+
+  const externalIds = new Set<string>();
+  const normalizedUrls = new Set<string>();
+  const normalizedTitles = new Set<string>();
+
+  for (const row of rows) {
+    if (row.external_id) externalIds.add(row.external_id);
+    if (row.source_url) {
+      const normUrl = normalizeUrlForDedup(row.source_url);
+      if (normUrl) normalizedUrls.add(normUrl);
+    }
+    if (row.app_title) {
+      const normTitle = normalizeTitleForDedup(row.app_title);
+      if (normTitle.length >= 4) normalizedTitles.add(normTitle);
+    }
+  }
+
+  return { externalIds, normalizedUrls, normalizedTitles };
 }
 
 /**

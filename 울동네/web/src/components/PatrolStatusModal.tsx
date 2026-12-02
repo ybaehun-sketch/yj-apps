@@ -1,8 +1,23 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { KOREA_REGIONS, normalizeSidoName } from '@/lib/koreaRegions';
 import type { CrawlTarget } from '@/lib/types';
+
+const CHECKED_REGIONS_STORAGE_KEY = 'uldongne_patrol_checked_regions_v1';
+
+const DEFAULT_NEWLY_ADDED_REGION_KEYS: string[] = [
+  '인천광역시::제물포구', '인천광역시::영종구', '인천광역시::검단구', '인천광역시::서해구', '인천광역시::미추홀구', '인천광역시::옹진군',
+  '광주광역시::동구',
+  '대전광역시::대덕구',
+  '울산광역시::동구',
+  '충청북도::괴산군', '충청북도::단양군', '충청북도::보은군', '충청북도::영동군', '충청북도::옥천군', '충청북도::증평군', '충청북도::진천군',
+  '충청남도::계룡시', '충청남도::공주시', '충청남도::금산군', '충청남도::논산시', '충청남도::보령시', '충청남도::부여군', '충청남도::서천군', '충청남도::예산군', '충청남도::청양군', '충청남도::태안군', '충청남도::홍성군',
+  '전북특별자치도::고창군', '전북특별자치도::김제시', '전북특별자치도::남원시', '전북특별자치도::무주군', '전북특별자치도::부안군', '전북특별자치도::순창군', '전북특별자치도::임실군', '전북특별자치도::장수군', '전북특별자치도::정읍시', '전북특별자치도::진안군',
+  '전라남도::강진군', '전라남도::고흥군', '전라남도::곡성군', '전라남도::광양시', '전라남도::구례군', '전라남도::담양군', '전라남도::무안군', '전라남도::보성군', '전라남도::신안군', '전라남도::영광군', '전라남도::영암군', '전라남도::완도군', '전라남도::장흥군', '전라남도::진도군', '전라남도::해남군',
+  '경상북도::경산시', '경상북도::고령군', '경상북도::김천시', '경상북도::문경시', '경상북도::봉화군', '경상북도::상주시', '경상북도::영덕군', '경상북도::영양군', '경상북도::영주시', '경상북도::영천시', '경상북도::울릉군', '경상북도::울진군', '경상북도::의성군', '경상북도::청도군', '경상북도::청송군', '경상북도::칠곡군',
+  '경상남도::거제시', '경상남도::거창군', '경상남도::고성군', '경상남도::남해군', '경상남도::밀양시', '경상남도::사천시', '경상남도::산청군', '경상남도::의령군', '경상남도::창녕군', '경상남도::통영시', '경상남도::하동군', '경상남도::함안군', '경상남도::함양군', '경상남도::합천군'
+];
 
 export type PatrolFilterTab = 'all' | 'active' | 'error' | 'paused' | 'reserve';
 
@@ -90,7 +105,48 @@ export function PatrolStatusModal({
   const [editingUrl, setEditingUrl] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [repatrollingTargetId, setRepatrollingTargetId] = useState<string | null>(null);
+  const [batchReserveRunning, setBatchReserveRunning] = useState(false);
+  const [batchReserveProgress, setBatchReserveProgress] = useState('');
   const [modalNotice, setModalNotice] = useState('');
+  const [checkedRegionKeys, setCheckedRegionKeys] = useState<Set<string>>(
+    () => new Set(DEFAULT_NEWLY_ADDED_REGION_KEYS)
+  );
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(CHECKED_REGIONS_STORAGE_KEY);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setCheckedRegionKeys(new Set(parsed.filter((v): v is string => typeof v === 'string')));
+        }
+      } else {
+        window.localStorage.setItem(
+          CHECKED_REGIONS_STORAGE_KEY,
+          JSON.stringify(DEFAULT_NEWLY_ADDED_REGION_KEYS)
+        );
+      }
+    } catch {
+      // localStorage 접근 불가 환경 무시
+    }
+  }, []);
+
+  function toggleRegionCheck(regionKey: string) {
+    setCheckedRegionKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(regionKey)) {
+        next.delete(regionKey);
+      } else {
+        next.add(regionKey);
+      }
+      try {
+        window.localStorage.setItem(CHECKED_REGIONS_STORAGE_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        // 무시
+      }
+      return next;
+    });
+  }
 
   const [lastOpen, setLastOpen] = useState(open);
   const [lastInitialTab, setLastInitialTab] = useState(initialTab);
@@ -353,6 +409,64 @@ export function PatrolStatusModal({
       setModalNotice('네트워크 오류로 재순찰하지 못했습니다.');
     } finally {
       setRepatrollingTargetId(null);
+    }
+  }
+
+  async function handleRepatrolAllReserveTargets() {
+    const reserveTargets = targets.filter((t) => isReserveNeeded(t));
+    if (reserveTargets.length === 0 || batchReserveRunning) return;
+
+    setBatchReserveRunning(true);
+    let recoveredCount = 0;
+    let stillFailedCount = 0;
+    let totalCreated = 0;
+
+    try {
+      for (let i = 0; i < reserveTargets.length; i++) {
+        const target = reserveTargets[i];
+        setBatchReserveProgress(
+          `예비순찰 필요 지역 일괄 재순찰 중... (${i + 1} / ${reserveTargets.length}곳: ${target.org_name}) · 정상 복구 ${recoveredCount}곳`
+        );
+
+        try {
+          const res = await fetch('/api/admin/patrol', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetId: target.id })
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            summary?: { createdPosts?: number; errors?: number };
+            updatedTargets?: CrawlTarget[];
+          };
+          if (res.ok && data.ok) {
+            totalCreated += data.summary?.createdPosts ?? 0;
+            const hasError = (data.summary?.errors ?? 0) > 0;
+            if (hasError) {
+              stillFailedCount++;
+            } else {
+              recoveredCount++;
+            }
+            if (data.updatedTargets && data.updatedTargets.length > 0) {
+              for (const updated of data.updatedTargets) {
+                onTargetUpdated?.(updated);
+              }
+            }
+          } else {
+            stillFailedCount++;
+          }
+        } catch {
+          stillFailedCount++;
+        }
+      }
+
+      setBatchReserveProgress(
+        `예비순찰 필요 지역 ${reserveTargets.length}곳 재순찰 완료 — 정상 복구 ${recoveredCount}곳${
+          stillFailedCount > 0 ? `, 재확인 필요 ${stillFailedCount}곳` : ''
+        }, 새 소식 ${totalCreated}건 수집`
+      );
+    } finally {
+      setBatchReserveRunning(false);
     }
   }
 
@@ -688,7 +802,26 @@ export function PatrolStatusModal({
                 </button>
               );
             })}
+
+            {counts.reserve > 0 || batchReserveRunning ? (
+              <button
+                type="button"
+                disabled={batchReserveRunning}
+                onClick={handleRepatrolAllReserveTargets}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#9334e6] bg-[#9334e6] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7627bb] disabled:opacity-60"
+              >
+                {batchReserveRunning
+                  ? '일괄 재순찰 중...'
+                  : `예비순찰 필요 일괄 재순찰 (${counts.reserve}곳)`}
+              </button>
+            ) : null}
           </div>
+
+          {batchReserveProgress ? (
+            <div className="rounded-xl border border-[#d7aefb] bg-[#faf5ff] px-4 py-2.5 text-xs font-medium text-[#7627bb]">
+              {batchReserveProgress}
+            </div>
+          ) : null}
 
           {/* 전국 공통 */}
           {showCommon ? (
@@ -770,38 +903,67 @@ export function PatrolStatusModal({
                         const hasReserve = cell.reserveCount > 0;
                         const isSelected = selectedKey === cell.key;
 
+                        const isChecked = checkedRegionKeys.has(cell.key);
+
                         if (!isActive) {
                           return (
-                            <button
+                            <div
                               key={cell.key}
-                              type="button"
+                              role="button"
+                              tabIndex={0}
                               onClick={() => {
                                 setModalNotice('');
                                 setSelectedKey((prev) =>
                                   prev === cell.key ? null : cell.key
                                 );
                               }}
-                              className={`flex items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-medium transition ${
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setModalNotice('');
+                                  setSelectedKey((prev) =>
+                                    prev === cell.key ? null : cell.key
+                                  );
+                                }
+                              }}
+                              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center text-xs font-medium transition ${
                                 isSelected
                                   ? 'border-[#1a73e8] bg-[#e8f0fe] text-[#1a73e8] ring-2 ring-[#1a73e8]'
                                   : 'border-[#e8eaed] bg-[#f1f3f4] text-[#9aa0a6] hover:border-[#dadce0] hover:bg-[#e8eaed] hover:text-[#5f6368]'
                               }`}
                             >
-                              {cell.sigungu}
-                            </button>
+                              <span>{cell.sigungu}</span>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                aria-label={`${cell.sido} ${cell.sigungu} 체크`}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleRegionCheck(cell.key)}
+                                className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#1a73e8]"
+                              />
+                            </div>
                           );
                         }
 
                         return (
-                          <button
+                          <div
                             key={cell.key}
-                            type="button"
+                            role="button"
+                            tabIndex={0}
                             onClick={() =>
                               setSelectedKey((prev) =>
                                 prev === cell.key ? null : cell.key
                               )
                             }
-                            className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-center transition ${
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedKey((prev) =>
+                                  prev === cell.key ? null : cell.key
+                                );
+                              }
+                            }}
+                            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-center transition ${
                               hasProblem
                                 ? 'border-[#f5c2c0] bg-[#fff8f6] text-[#202124] hover:bg-[#fef1ee]'
                                 : hasReserve
@@ -813,9 +975,19 @@ export function PatrolStatusModal({
                                 : ''
                             }`}
                           >
-                            <span className="text-xs font-bold leading-tight">
-                              {cell.sigungu}
-                            </span>
+                            <div className="flex items-center justify-center gap-1">
+                              <span className="text-xs font-bold leading-tight">
+                                {cell.sigungu}
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                aria-label={`${cell.sido} ${cell.sigungu} 체크`}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleRegionCheck(cell.key)}
+                                className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#1a73e8]"
+                              />
+                            </div>
                             <div className="flex flex-wrap items-center justify-center gap-1">
                               {cell.items.map((t) => {
                                 const dot = getTargetDot(t);
@@ -828,7 +1000,7 @@ export function PatrolStatusModal({
                                 );
                               })}
                             </div>
-                          </button>
+                          </div>
                         );
                       })}
                     </div>

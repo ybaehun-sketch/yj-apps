@@ -630,7 +630,56 @@ export interface UldongneAppPostItem {
   ai_confidence: number;
   app_status: "pending" | "published" | "hidden";
   app_published_at: string | null;
+  deadline_date?: string | null;
   created_at: string;
+}
+
+function isUldongneScheduleExpired(item: Pick<UldongneAppPostItem, "deadline_date" | "app_title" | "app_summary_3lines">): boolean {
+  const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  if (item.deadline_date && /^\d{4}-\d{2}-\d{2}$/.test(item.deadline_date) && item.deadline_date < todayKst) {
+    return true;
+  }
+  if (/[\[【(]\s*(?:접수|모집|신청)?\s*(?:마감|종료)\s*[\]】)]/.test(item.app_title ?? "")) {
+    return true;
+  }
+  const lines = (item.app_summary_3lines ?? "").split(/\r?\n/);
+  for (const line of lines) {
+    const isScheduleLine =
+      /^\s*(?:[-•*]\s*)?(?:일정|일시|기간|접수|접수기간|모집|모집기간|신청|신청기간|마감|마감일|행사일|운영기간)\s*[:：]/.test(line) ||
+      /(?:접수마감|모집마감|신청마감|진행종료)/.test(line);
+    if (!isScheduleLine || /(?:상시|연중|수시|미정|추후)/.test(line)) continue;
+    const dates: string[] = [];
+    let lastYear: number | null = null;
+    const fullMatches: Array<{ index: number; end: number }> = [];
+    const fullRegex = /(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/g;
+    let m: RegExpExecArray | null;
+    while ((m = fullRegex.exec(line)) !== null) {
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const d = Number(m[3]);
+      if (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        lastYear = y;
+        dates.push(`${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+        fullMatches.push({ index: m.index, end: m.index + m[0].length });
+      }
+    }
+    if (lastYear !== null) {
+      const shortRegex = /(?:~|-|부터|까지|\s)\s*(\d{1,2})\s*(?:[./]|월\s*)\s*(\d{1,2})\s*일?(?!\s*:)/g;
+      while ((m = shortRegex.exec(line)) !== null) {
+        if (fullMatches.some((fm) => m!.index >= fm.index && m!.index < fm.end)) continue;
+        const mo = Number(m[1]);
+        const d = Number(m[2]);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          dates.push(`${lastYear}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+        }
+      }
+    }
+    if (dates.length > 0) {
+      const maxDate = dates.slice().sort().at(-1);
+      if (maxDate && maxDate < todayKst) return true;
+    }
+  }
+  return false;
 }
 
 export async function remoteListUldongneAppPosts(): Promise<{
@@ -641,7 +690,7 @@ export async function remoteListUldongneAppPosts(): Promise<{
   if (!client) return { publishedItems: [], pendingItems: [] };
 
   const selectCols =
-    "id, region_sido, region_sigungu, org_name, category, app_title, app_summary_3lines, source_url, ai_confidence, app_status, app_published_at, created_at";
+    "id, region_sido, region_sigungu, org_name, category, app_title, app_summary_3lines, source_url, ai_confidence, app_status, app_published_at, deadline_date, created_at";
 
   const [publishedRes, pendingRes] = await Promise.all([
     client
@@ -656,7 +705,7 @@ export async function remoteListUldongneAppPosts(): Promise<{
       .select(selectCols)
       .eq("app_status", "pending")
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(100),
   ]);
 
   if (publishedRes.error) {
@@ -666,9 +715,13 @@ export async function remoteListUldongneAppPosts(): Promise<{
     throw new Error(`앱 검수 대기 목록을 불러오지 못했어요: ${pendingRes.error.message}`);
   }
 
+  const pendingItems = ((pendingRes.data ?? []) as UldongneAppPostItem[])
+    .filter((item) => !isUldongneScheduleExpired(item))
+    .slice(0, 50);
+
   return {
     publishedItems: (publishedRes.data ?? []) as UldongneAppPostItem[],
-    pendingItems: (pendingRes.data ?? []) as UldongneAppPostItem[],
+    pendingItems,
   };
 }
 

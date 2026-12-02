@@ -1,4 +1,5 @@
 import { lookupRegionCode } from './regions';
+import { getTodayKst, isPostScheduleExpired } from './schedule';
 import type { CrawlTarget, PatrolBriefing, WelfarePost } from './types';
 
 function getPublicConfig() {
@@ -134,7 +135,7 @@ export async function fetchDraftPosts(): Promise<WelfarePost[]> {
 
   const query =
     `${cfg.url}/rest/v1/uldongne_welfare_posts` +
-    `?blog_status=eq.draft&order=created_at.desc&limit=50`;
+    `?blog_status=eq.draft&order=created_at.desc&limit=100`;
 
   const res = await fetch(query, {
     headers: {
@@ -147,7 +148,9 @@ export async function fetchDraftPosts(): Promise<WelfarePost[]> {
   if (!res.ok) {
     throw new Error(`fetchDraftPosts failed: ${res.status}`);
   }
-  return (await res.json()) as WelfarePost[];
+  const posts = (await res.json()) as WelfarePost[];
+  const todayKst = getTodayKst();
+  return posts.filter((post) => !isPostScheduleExpired(post, todayKst)).slice(0, 50);
 }
 
 /**
@@ -182,7 +185,7 @@ export async function fetchAppPendingPosts(): Promise<WelfarePost[]> {
 
   const query =
     `${cfg.url}/rest/v1/uldongne_welfare_posts` +
-    `?app_status=eq.draft&ai_confidence=gte.70&ai_confidence=lt.75&order=created_at.desc&limit=50`;
+    `?app_status=eq.draft&ai_confidence=gte.70&ai_confidence=lt.75&order=created_at.desc&limit=150`;
 
   const res = await fetch(query, {
     headers: {
@@ -193,7 +196,9 @@ export async function fetchAppPendingPosts(): Promise<WelfarePost[]> {
   });
 
   if (!res.ok) return [];
-  return (await res.json()) as WelfarePost[];
+  const posts = (await res.json()) as WelfarePost[];
+  const todayKst = getTodayKst();
+  return posts.filter((post) => !isPostScheduleExpired(post, todayKst)).slice(0, 50);
 }
 
 /**

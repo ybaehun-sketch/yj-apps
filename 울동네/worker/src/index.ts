@@ -3,13 +3,13 @@ import { generateBlogDraftArticle, generateWelfarePost, scanBoardNotices } from 
 import { pickPersonaStyle } from './personas';
 import { resolveRegionFromApiMetadata, type ResolvedRegion } from './regions';
 import {
-  checkPostExists,
   cleanupOldWelfarePosts,
   clearRemainingBlogCandidates,
   countTodayBlogDrafts,
   demoteBlogDraftToNone,
   fetchActiveBlogDrafts,
   fetchBlogCandidates,
+  fetchExistingPostSignatures,
   fetchOldestActiveTargets,
   fetchStoppedTargets,
   fetchTargetById,
@@ -17,6 +17,7 @@ import {
   promoteCandidateToBlogDraft,
   recordPatrolBriefing,
   updateCrawlTargetState,
+  type ExistingPostSignatures,
   type PatrolBriefingTargetItem
 } from './supabase';
 import type { CrawlTarget, Env, GeneratedWelfarePost, ScannedNotice } from './types';
@@ -27,6 +28,10 @@ import {
   extractDetailBodyText,
   fetchWithTimeout,
   filterFamilynetOngoingProgramsHtml,
+  hasNoNewNoticeAboveLastTitle,
+  isPostScheduleExpired,
+  normalizeTitleForDedup,
+  normalizeUrlForDedup,
   sha256Hex,
   validateBoardPageHtml
 } from './utils';
@@ -66,15 +71,38 @@ async function saveAndNotifyPost(
   }
 ): Promise<boolean> {
   const { target, generated, externalId, orgName, personaId, hasAttachmentOnly, sourceUrl, regionOverride } = params;
-  if (generated.ai_confidence < 70) {
-    return false;
-  }
+  const isRejectedOrExpired = generated.ai_confidence < 70 || isPostScheduleExpired(generated);
 
   const region = regionOverride ?? {
     region_sido: target.region_sido,
     region_sigungu: target.region_sigungu,
     region_code: target.region_code
   };
+
+  if (isRejectedOrExpired) {
+    // 70점 미만 또는 일정 만료 공고도 hidden으로 1회 기록해 다음 순찰 시 AI 재호출을 방지
+    await insertWelfarePost(env, {
+      ...generated,
+      publish_to_blog: false,
+      target_id: target.id,
+      external_id: externalId,
+      region_sido: region.region_sido,
+      region_sigungu: region.region_sigungu,
+      region_code: region.region_code,
+      org_name: orgName,
+      persona_style_id: personaId,
+      has_attachment_only: hasAttachmentOnly,
+      auto_published: false,
+      status: 'draft',
+      app_status: 'hidden',
+      app_published_at: null,
+      blog_status: 'none',
+      blog_published_at: null,
+      source_url: sourceUrl,
+      published_at: null
+    });
+    return false;
+  }
   const nowIso = new Date().toISOString();
   const minConfidence = Number(env.APP_AUTO_PUBLISH_MIN_CONFIDENCE ?? 75);
 
@@ -119,6 +147,29 @@ async function saveAndNotifyPost(
   return true;
 }
 
+function isAlreadyCollected(
+  existing: ExistingPostSignatures,
+  candidate: { externalId: string; sourceUrl: string; title: string }
+): boolean {
+  if (existing.externalIds.has(candidate.externalId)) return true;
+  const normUrl = normalizeUrlForDedup(candidate.sourceUrl);
+  if (normUrl && existing.normalizedUrls.has(normUrl)) return true;
+  const normTitle = normalizeTitleForDedup(candidate.title);
+  if (normTitle.length >= 4 && existing.normalizedTitles.has(normTitle)) return true;
+  return false;
+}
+
+function markAsCollected(
+  existing: ExistingPostSignatures,
+  candidate: { externalId: string; sourceUrl: string; title: string }
+): void {
+  existing.externalIds.add(candidate.externalId);
+  const normUrl = normalizeUrlForDedup(candidate.sourceUrl);
+  if (normUrl) existing.normalizedUrls.add(normUrl);
+  const normTitle = normalizeTitleForDedup(candidate.title);
+  if (normTitle.length >= 4) existing.normalizedTitles.add(normTitle);
+}
+
 /**
  * 보조금24 API (API_GOV24) 수집 처리
  */
@@ -144,6 +195,7 @@ export async function collectFromGov24Api(
     return { created: 0, latestTitle: target.last_item_title };
   }
 
+  const existing = await fetchExistingPostSignatures(env, target.id);
   let created = 0;
   let lastPersonaId: number | null = null;
 
@@ -154,9 +206,9 @@ export async function collectFromGov24Api(
     if (!serviceId || !title) continue;
 
     const externalId = `gov24_${serviceId}`;
-    if (await checkPostExists(env, externalId)) continue;
-
     const detailUrl = item.상세조회URL || `https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${serviceId}`;
+    if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
+    markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
     const combinedText = [
       `서비스명: ${title}`,
       `소관기관: ${item.소관기관명 ?? '중앙부처'}`,
@@ -243,6 +295,7 @@ export async function collectFromWelfareApi(
     return { created: 0, latestTitle: target.last_item_title };
   }
 
+  const existing = await fetchExistingPostSignatures(env, target.id);
   let created = 0;
   let lastPersonaId: number | null = null;
   let firstTitle: string | null = null;
@@ -255,15 +308,16 @@ export async function collectFromWelfareApi(
     if (!firstTitle) firstTitle = title;
 
     const externalId = `welfare_${servId}`;
-    if (await checkPostExists(env, externalId)) continue;
+    const detailUrl =
+      extractXmlTag(block, 'servDtlLink') ||
+      `https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=${servId}`;
+    if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
+    markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
 
     const ctpvNm = extractXmlTag(block, 'ctpvNm');
     const sggNm = extractXmlTag(block, 'sggNm');
     const jurMnofNm = extractXmlTag(block, 'jurMnofNm');
     const orgName = [ctpvNm, sggNm, jurMnofNm].filter(Boolean).join(' ') || target.org_name;
-    const detailUrl =
-      extractXmlTag(block, 'servDtlLink') ||
-      `https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=${servId}`;
 
     const combinedText = [
       `서비스명: ${title}`,
@@ -363,6 +417,16 @@ export async function collectFromWebBoard(
     };
   }
 
+  // 최신 제목 기반 0원 방어: 직전 수집 최신 제목 위에 새 링크가 없으면 AI 호출 없이 즉시 종료
+  if (hasNoNewNoticeAboveLastTitle(cleanListText, target.last_item_title)) {
+    return {
+      created: 0,
+      latestTitle: target.last_item_title,
+      pageHash,
+      skippedByHash: true
+    };
+  }
+
   const candidates: ScannedNotice[] = await scanBoardNotices(
     env,
     target,
@@ -370,6 +434,7 @@ export async function collectFromWebBoard(
     maxNewPosts
   );
 
+  const existing = await fetchExistingPostSignatures(env, target.id);
   let created = 0;
   let lastPersonaId: number | null = null;
 
@@ -383,7 +448,10 @@ export async function collectFromWebBoard(
     const externalId = await sha256Hex(
       isFragmentOnlyUrl ? `${notice.detail_url}::${notice.title}` : notice.detail_url
     );
-    if (await checkPostExists(env, externalId)) continue;
+    if (isAlreadyCollected(existing, { externalId, sourceUrl: notice.detail_url, title: notice.title })) {
+      continue;
+    }
+    markAsCollected(existing, { externalId, sourceUrl: notice.detail_url, title: notice.title });
 
     let detailBody = notice.title;
     let hasAttachmentOnly = false;
@@ -641,9 +709,11 @@ export async function runPatrol(
         createdPosts += result.created;
         if (result.skippedByHash) skippedByHash++;
 
-        const cleanedTitle = result.latestTitle
-          ? result.latestTitle.replace(/^\[예비순찰대 (?:필요|완료)\]\s*/g, '').trim() || null
-          : null;
+        const strippedTitle = result.latestTitle
+          ? result.latestTitle.replace(/^\[예비순찰대 (?:필요|완료)\]\s*/g, '').trim()
+          : '';
+        const cleanedTitle =
+          !strippedTitle || strippedTitle.startsWith('본순찰대 접속 실패') ? null : strippedTitle;
 
         await updateCrawlTargetState(env, target.id, {
           last_page_hash: result.pageHash,

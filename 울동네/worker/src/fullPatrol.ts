@@ -63,6 +63,19 @@ function isKstAfternoonBlogWindow(date = new Date()): boolean {
   return kstHour >= 16 && kstHour < 20;
 }
 
+function cleanSuccessItemTitle(rawTitle: string | null): string | null {
+  if (!rawTitle) return null;
+  const trimmed = rawTitle.trim();
+  if (trimmed.startsWith('[예비순찰대 필요]') || trimmed.startsWith('[예비순찰대 완료]')) {
+    const stripped = trimmed.replace(/^\[예비순찰대 (?:필요|완료)\]\s*/g, '').trim();
+    if (!stripped || stripped.startsWith('본순찰대 접속 실패')) {
+      return null;
+    }
+    return stripped;
+  }
+  return trimmed;
+}
+
 async function runSingleTarget(
   env: Env,
   target: CrawlTarget,
@@ -73,7 +86,7 @@ async function runSingleTarget(
     if (target.source_type === 'API_GOV24') {
       const result = await collectFromGov24Api(env, target, maxNewPosts);
       await updateCrawlTargetState(env, target.id, {
-        last_item_title: result.latestTitle,
+        last_item_title: cleanSuccessItemTitle(result.latestTitle),
         fail_count: 0,
         status: 'active',
         last_checked_at: nowIso
@@ -84,7 +97,7 @@ async function runSingleTarget(
     if (target.source_type === 'API_WELFARE') {
       const result = await collectFromWelfareApi(env, target, maxNewPosts);
       await updateCrawlTargetState(env, target.id, {
-        last_item_title: result.latestTitle,
+        last_item_title: cleanSuccessItemTitle(result.latestTitle),
         fail_count: 0,
         status: 'active',
         last_checked_at: nowIso
@@ -95,7 +108,7 @@ async function runSingleTarget(
     const result = await collectFromWebBoard(env, target, maxNewPosts);
     await updateCrawlTargetState(env, target.id, {
       last_page_hash: result.pageHash,
-      last_item_title: result.latestTitle,
+      last_item_title: cleanSuccessItemTitle(result.latestTitle),
       fail_count: 0,
       status: 'active',
       last_checked_at: nowIso
