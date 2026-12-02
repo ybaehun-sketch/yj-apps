@@ -273,8 +273,15 @@ export function validateBoardPageHtml(
   orgName: string
 ): { ok: boolean; reason?: string } {
   try {
-    const pathname = new URL(targetUrl).pathname;
-    if (pathname === '/' || /\/(main|index)\.(do|jsp|html?|php|asp)$/i.test(pathname)) {
+    const parsedUrl = new URL(targetUrl);
+    const pathname = parsedUrl.pathname;
+    const hasBoardQueryParam = /(menu_id|menuid|menuCd|menucd|boardId|bbsNo|bbsId|bcIdx|mid|key)=/i.test(
+      parsedUrl.search
+    );
+    if (
+      !hasBoardQueryParam &&
+      (pathname === '/' || /\/(main|index)\.(do|jsp|html?|php|asp)$/i.test(pathname))
+    ) {
       return { ok: false, reason: '기관 첫 화면(메인 페이지)으로 연결됨' };
     }
   } catch {

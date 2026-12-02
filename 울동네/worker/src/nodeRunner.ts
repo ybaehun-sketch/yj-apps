@@ -4,21 +4,36 @@ import https from 'node:https';
 import path from 'node:path';
 import type { Env } from './types';
 
-function fetchViaNodeHttp(urlStr: string, headers: Record<string, string>, redirectsLeft = 5): Promise<Response> {
+function fetchViaNodeHttp(
+  urlStr: string,
+  headers: Record<string, string>,
+  options: { redirectsLeft?: number; allowInsecureTls?: boolean } = {}
+): Promise<Response> {
+  const redirectsLeft = options.redirectsLeft ?? 5;
+  const allowInsecureTls = options.allowInsecureTls ?? false;
   return new Promise((resolve, reject) => {
     const parsed = new URL(urlStr);
-    const client = parsed.protocol === 'https:' ? https : http;
+    const isHttps = parsed.protocol === 'https:';
+    const client = isHttps ? https : http;
     let settled = false;
     const req = client.request(
       parsed,
-      { method: 'GET', headers, timeout: 10000 },
+      {
+        method: 'GET',
+        headers,
+        timeout: 18000,
+        ...(isHttps && allowInsecureTls ? { rejectUnauthorized: false } : {})
+      },
       (res) => {
         const status = res.statusCode ?? 200;
         if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && redirectsLeft > 0) {
           res.resume();
           clearTimeout(hardTimer);
           const nextUrl = new URL(res.headers.location, urlStr).toString();
-          fetchViaNodeHttp(nextUrl, headers, redirectsLeft - 1).then(resolve, reject);
+          fetchViaNodeHttp(nextUrl, headers, {
+            redirectsLeft: redirectsLeft - 1,
+            allowInsecureTls
+          }).then(resolve, reject);
           return;
         }
         const chunks: Buffer[] = [];
@@ -54,14 +69,14 @@ function fetchViaNodeHttp(urlStr: string, headers: Record<string, string>, redir
     const hardTimer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        const timeoutErr = new Error('Request hard timeout (10s)');
+        const timeoutErr = new Error('Request hard timeout (18s)');
         req.destroy(timeoutErr);
         reject(timeoutErr);
       }
-    }, 10000);
+    }, 18000);
     req.on('timeout', () => {
       clearTimeout(hardTimer);
-      req.destroy(new Error('Request timeout (10s)'));
+      req.destroy(new Error('Request timeout (18s)'));
     });
     req.on('error', (err) => {
       clearTimeout(hardTimer);
@@ -72,6 +87,11 @@ function fetchViaNodeHttp(urlStr: string, headers: Record<string, string>, redir
     });
     req.end();
   });
+}
+
+function isTlsCertError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.message} ${(err as { cause?: { message?: string; code?: string } }).cause?.message ?? ''} ${(err as { cause?: { code?: string } }).cause?.code ?? ''}` : String(err);
+  return /unable to verify|certificate|UNABLE_TO_VERIFY|CERT_|SELF_SIGNED/i.test(msg);
 }
 
 /**
@@ -92,7 +112,9 @@ export function installTolerantGetFetch(): void {
             hdrs[k] = v;
           });
         }
-        return await fetchViaNodeHttp(urlStr, hdrs);
+        return await fetchViaNodeHttp(urlStr, hdrs, {
+          allowInsecureTls: isTlsCertError(err)
+        });
       }
       throw err;
     }

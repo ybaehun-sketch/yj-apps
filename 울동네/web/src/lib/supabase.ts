@@ -1,3 +1,4 @@
+import { lookupRegionCode } from './regions';
 import type { CrawlTarget, PatrolBriefing, WelfarePost } from './types';
 
 function getPublicConfig() {
@@ -311,13 +312,17 @@ export async function findRegionCodeAdmin(
   regionSido: string,
   regionSigungu: string
 ): Promise<string> {
+  const { exact, sidoFallback } = lookupRegionCode(regionSido, regionSigungu);
+  if (exact) return exact;
+
   const cfg = getAdminConfig();
-  if (!cfg) return '00000';
+  if (!cfg) return sidoFallback ?? '99999';
 
   const query =
     `${cfg.url}/rest/v1/uldongne_crawl_targets` +
     `?select=region_code&region_sido=eq.${encodeURIComponent(regionSido)}` +
-    `&region_sigungu=eq.${encodeURIComponent(regionSigungu)}&limit=1`;
+    `&region_sigungu=eq.${encodeURIComponent(regionSigungu)}` +
+    `&region_code=neq.00000&limit=1`;
   const res = await fetch(query, {
     headers: {
       apikey: cfg.serviceKey,
@@ -325,9 +330,9 @@ export async function findRegionCodeAdmin(
     },
     cache: 'no-store'
   });
-  if (!res.ok) return '00000';
+  if (!res.ok) return sidoFallback ?? '99999';
   const rows = (await res.json()) as Array<{ region_code?: string }>;
-  return rows[0]?.region_code || '00000';
+  return rows[0]?.region_code || sidoFallback || '99999';
 }
 
 /**

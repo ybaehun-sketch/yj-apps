@@ -320,7 +320,7 @@ export async function collectFromWebBoard(
   target: CrawlTarget,
   maxNewPosts: number
 ): Promise<{ created: number; latestTitle: string | null; pageHash: string; skippedByHash: boolean }> {
-  const res = await fetchWithTimeout(target.target_url, 7000);
+  const res = await fetchWithTimeout(target.target_url, 12000);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} from ${target.target_url}`);
   }

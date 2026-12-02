@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CrawlTarget, PatrolBriefing, WelfarePost } from '@/lib/types';
 import { AppPublishCalendarModal } from './AppPublishCalendarModal';
 import { PatrolBriefingModal } from './PatrolBriefingModal';
@@ -124,15 +124,112 @@ export function AdminDashboardClient({
     setPatrolModalOpen(true);
   }
 
+  const patrolTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopPatrolPolling() {
+    if (patrolTimerRef.current) {
+      clearInterval(patrolTimerRef.current);
+      patrolTimerRef.current = null;
+    }
+  }
+
+  async function pollPatrolStatus() {
+    try {
+      const res = await fetch('/api/admin/patrol-full', { method: 'GET' });
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        state?: {
+          status?: 'idle' | 'running' | 'completed' | 'failed';
+          progressText?: string;
+          summary?: {
+            checkedTargets?: number;
+            successCount?: number;
+            createdPosts?: number;
+            failedCount?: number;
+          };
+          error?: string;
+        };
+      };
+      const st = data.state;
+      if (!st) return;
+
+      if (st.status === 'running') {
+        setManualPatrolRunning(true);
+        if (st.progressText) setToast(st.progressText);
+        return;
+      }
+
+      stopPatrolPolling();
+      setManualPatrolRunning(false);
+
+      if (st.status === 'completed') {
+        const checked = st.summary?.checkedTargets ?? 0;
+        const success = st.summary?.successCount ?? 0;
+        const created = st.summary?.createdPosts ?? 0;
+        setToast(
+          `수동 순찰 완료! (${checked}곳 점검 · ${success}곳 정상 · 새 글 ${created}건 수집) 화면을 새로고침합니다.`
+        );
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+        return;
+      }
+
+      if (st.status === 'failed') {
+        setToast(st.error || '수동 순찰 실행 중 오류가 발생했습니다.');
+      }
+    } catch {
+      // 일시적 네트워크 지연 시 다음 주기에 재시도
+    }
+  }
+
+  function startPatrolPolling() {
+    stopPatrolPolling();
+    patrolTimerRef.current = setInterval(() => {
+      void pollPatrolStatus();
+    }, 2500);
+  }
+
+  useEffect(() => {
+    if (!authenticated) return;
+    void (async () => {
+      try {
+        const res = await fetch('/api/admin/patrol-full', { method: 'GET' });
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => ({}))) as {
+          state?: { status?: string; progressText?: string };
+        };
+        if (data.state?.status === 'running') {
+          setManualPatrolRunning(true);
+          if (data.state.progressText) setToast(data.state.progressText);
+          startPatrolPolling();
+        }
+      } catch {
+        // 무시
+      }
+    })();
+
+    return () => {
+      stopPatrolPolling();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticated]);
+
   async function handleManualFullPatrol() {
     if (manualPatrolRunning) return;
     setManualPatrolRunning(true);
-    setToast(`전체 순찰(${targets.length}곳)을 시작했습니다. 완료까지 1~2분 정도 걸립니다...`);
+    setToast(`전체 순찰(${targets.length}곳)을 시작합니다. 진행 상황이 실시간으로 표시됩니다...`);
     try {
       const res = await fetch('/api/admin/patrol-full', { method: 'POST' });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        mode?: 'async' | 'sync';
         error?: string;
+        state?: {
+          status?: string;
+          progressText?: string;
+        };
         summary?: {
           checkedTargets?: number;
           successCount?: number;
@@ -141,20 +238,30 @@ export function AdminDashboardClient({
         };
       };
       if (!res.ok || !data.ok) {
+        setManualPatrolRunning(false);
         setToast(data.error || '수동 순찰 실행에 실패했습니다.');
         return;
       }
+
+      if (data.mode === 'async' || data.state?.status === 'running') {
+        if (data.state?.progressText) {
+          setToast(data.state.progressText);
+        }
+        startPatrolPolling();
+        return;
+      }
+
       const checked = data.summary?.checkedTargets ?? 0;
       const success = data.summary?.successCount ?? 0;
       const created = data.summary?.createdPosts ?? 0;
+      setManualPatrolRunning(false);
       setToast(`수동 순찰 완료! (${checked}곳 점검 · ${success}곳 정상 · 새 글 ${created}건 수집) 화면을 새로고침합니다.`);
       setTimeout(() => {
         window.location.reload();
       }, 1500);
     } catch {
-      setToast('수동 순찰 요청 중 연결 오류가 발생했습니다.');
-    } finally {
       setManualPatrolRunning(false);
+      setToast('수동 순찰 요청 중 연결 오류가 발생했습니다.');
     }
   }
 
