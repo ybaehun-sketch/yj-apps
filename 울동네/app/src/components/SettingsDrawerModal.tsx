@@ -26,6 +26,7 @@ interface SettingsDrawerModalProps {
   onSelectFavorite?: (post: WelfarePost) => void;
   onClose: () => void;
   onSavePrefs: (next: UserPreferences) => void;
+  onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 type LegalModalType = 'howto' | null;
@@ -73,7 +74,8 @@ export function SettingsDrawerModal({
   onRemoveFavorite,
   onSelectFavorite,
   onClose,
-  onSavePrefs
+  onSavePrefs,
+  onRegisterBackHandler
 }: SettingsDrawerModalProps) {
   const slideAnim = useRef(new Animated.Value(DRAWER_WIDTH)).current;
   const [customKeyword, setCustomKeyword] = useState('');
@@ -105,6 +107,22 @@ export function SettingsDrawerModal({
       useNativeDriver: Platform.OS !== 'web'
     }).start(() => onClose());
   }
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (legalModal) {
+        setLegalModal(null);
+        return true;
+      }
+      if (visible) {
+        handleClose();
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, visible, legalModal]);
 
   function toggleKeyword(kw: string) {
     const exists = prefs.keywords.includes(kw);

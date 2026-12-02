@@ -248,6 +248,105 @@ function Inbox() {
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [exitToastVisible, setExitToastVisible] = useState(false);
+  const lastBackPressRef = useRef(0);
+  const exitToastTimerRef = useRef<number | null>(null);
+
+  const backStateRef = useRef({
+    zoomImg: null as string | null,
+    isBillingOpen: false,
+    isCatModalOpen: false,
+    isDrawerOpen: false,
+    menu: false,
+    view: "stream" as "stream" | "calendar",
+  });
+  backStateRef.current = { zoomImg, isBillingOpen, isCatModalOpen, isDrawerOpen, menu, view };
+
+  useEffect(() => {
+    const ensureGuard = () => {
+      try {
+        if (window.history.state?.tokbiseoGuard === "active") return;
+        if (!window.history.state?.tokbiseoGuard) {
+          window.history.replaceState({ tokbiseoGuard: "root" }, "");
+        }
+        window.history.pushState({ tokbiseoGuard: "active" }, "");
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const onPopState = () => {
+      if (window.history.state?.tokbiseoGuard === "active") return;
+      const cur = backStateRef.current;
+      if (cur.zoomImg) {
+        setZoomImg(null);
+        ensureGuard();
+        return;
+      }
+      if (cur.isBillingOpen) {
+        setIsBillingOpen(false);
+        ensureGuard();
+        return;
+      }
+      if (cur.isCatModalOpen) {
+        setIsCatModalOpen(false);
+        ensureGuard();
+        return;
+      }
+      if (cur.isDrawerOpen) {
+        setIsDrawerOpen(false);
+        ensureGuard();
+        return;
+      }
+      if (cur.menu) {
+        setMenu(false);
+        ensureGuard();
+        return;
+      }
+      if (cur.view === "calendar") {
+        setView("stream");
+        ensureGuard();
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        lastBackPressRef.current = 0;
+        window.history.back();
+        return;
+      }
+
+      lastBackPressRef.current = now;
+      setExitToastVisible(true);
+      if (exitToastTimerRef.current) window.clearTimeout(exitToastTimerRef.current);
+      exitToastTimerRef.current = window.setTimeout(() => setExitToastVisible(false), 1800);
+      ensureGuard();
+    };
+
+    ensureGuard();
+    window.addEventListener("popstate", onPopState);
+    document.addEventListener("pointerdown", ensureGuard, { passive: true });
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      document.removeEventListener("pointerdown", ensureGuard);
+      if (exitToastTimerRef.current) window.clearTimeout(exitToastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (zoomImg || isBillingOpen || isCatModalOpen || isDrawerOpen || menu || view === "calendar") {
+      try {
+        if (window.history.state?.tokbiseoGuard !== "active") {
+          if (!window.history.state?.tokbiseoGuard) {
+            window.history.replaceState({ tokbiseoGuard: "root" }, "");
+          }
+          window.history.pushState({ tokbiseoGuard: "active" }, "");
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [zoomImg, isBillingOpen, isCatModalOpen, isDrawerOpen, menu, view]);
 
   useEffect(() => {
     if (!zoomImg) return;
@@ -1202,6 +1301,16 @@ function Inbox() {
 
       </PinCtx.Provider>
       </ZoomCtx.Provider>
+
+      {exitToastVisible && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground/90 px-4 py-2 text-xs font-medium text-background shadow-lg"
+        >
+          {tr("한 번 더 누르면 앱이 종료됩니다")}
+        </div>
+      )}
 
       {/* 이미지 확대 미리보기 모달 */}
       {zoomImg && (

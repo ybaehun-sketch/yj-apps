@@ -467,6 +467,7 @@ const D: [string, string, string, string, string, string, string][] = [
   ["컬러 테마", "Color theme", "カラーテーマ", "色彩主題", "Couleur du thème", "Farbthema", "Color del tema"],
   ["라벤더", "Lavender", "ラベンダー", "薰衣草紫", "Lavande", "Lavendel", "Lavanda"],
   ["앰버", "Amber", "アンバー", "琥珀黃", "Ambre", "Bernstein", "Ámbar"],
+  ["한 번 더 누르면 앱이 종료됩니다", "Press back again to exit", "もう一度押すと終了します", "再按一次即可退出", "Appuyez encore pour quitter", "Zum Beenden erneut drücken", "Pulsa de nuevo para salir"],
 ];
 
 const IDX: Record<Exclude<Lang, "ko">, number> = { en: 0, ja: 1, zh: 2, fr: 3, de: 4, es: 5 };

@@ -1,9 +1,9 @@
-const CACHE_NAME = "odabnote-shell-v20261127welcome1";
+const CACHE_NAME = "odabnote-shell-v20261202limit2";
 const PRECACHE_URLS = [
   "/",
   "/index.html",
   "/styles.css?v=20261127welcome1",
-  "/app.js?v=20261127welcome1",
+  "/app.js?v=20261202limit2",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",

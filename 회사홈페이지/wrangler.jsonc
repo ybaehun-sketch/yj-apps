@@ -1,0 +1,6 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yjstudio-digital-craft",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat"]
+}

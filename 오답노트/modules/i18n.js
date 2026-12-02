@@ -48,6 +48,7 @@ const TRANSLATIONS = {
   ko: {
     'app.name': '오답정복',
     'app.titleFull': '오답정복 — 3초 등록 · 쓱-지우개 · 정복하기',
+    'app.exitConfirmToast': '한 번 더 누르면 앱이 종료됩니다',
 
     'aria.openSettings': '설정 메뉴 열기',
     'aria.selectSubject': '과목 선택',
@@ -172,6 +173,8 @@ const TRANSLATIONS = {
     'subjectModal.deleteConfirmTitle': '과목 삭제',
     'subjectModal.needAddName': '추가할 과목 이름을 입력해 주세요.',
     'subjectModal.maxSubjects': '과목은 최대 {max}개까지만 만들 수 있어요.',
+    'subjectModal.trialMaxSubjects': '무료 체험 중에는 과목을 최대 {max}개까지 만들 수 있어요.\n평생 소장을 구매하시면 최대 {paidMax}개까지 자유롭게 추가할 수 있습니다!',
+    'add.trialSubjectFull': '무료 체험 중에는 한 과목당 최대 {max}문제까지 저장할 수 있어요.\n평생 소장을 구매하시면 과목당 최대 {paidMax}문제까지 넉넉하게 등록할 수 있습니다!',
 
     'criteriaModal.title': '정복 기준 설정',
     'criteriaModal.sec1Title': '1. 정복 후 자동 삭제 기준',
@@ -271,6 +274,7 @@ const TRANSLATIONS = {
   en: {
     'app.name': 'MistakeCrush',
     'app.titleFull': 'MistakeCrush — Flashcard & Mistake Note',
+    'app.exitConfirmToast': 'Press back again to exit',
 
     'aria.openSettings': 'Open settings menu',
     'aria.selectSubject': 'Select subject',
@@ -395,6 +399,8 @@ const TRANSLATIONS = {
     'subjectModal.deleteConfirmTitle': 'Delete Subject',
     'subjectModal.needAddName': 'Please enter a subject name to add.',
     'subjectModal.maxSubjects': 'You can create up to {max} subjects.',
+    'subjectModal.trialMaxSubjects': 'During the free trial, you can have up to {max} subjects.\nUnlock Lifetime Access to add up to {paidMax} subjects!',
+    'add.trialSubjectFull': 'During the free trial, you can save up to {max} problems per subject.\nUnlock Lifetime Access to store up to {paidMax} problems per subject!',
 
     'criteriaModal.title': 'Mastery Goal',
     'criteriaModal.sec1Title': '1. Auto-Mastery Streak',
@@ -494,6 +500,7 @@ const TRANSLATIONS = {
   ja: {
     'app.name': 'ミス撃破',
     'app.titleFull': 'ミス撃破 — サクッと写真で間違いノート',
+    'app.exitConfirmToast': 'もう一度押すと終了します',
 
     'aria.openSettings': '設定メニューを開く',
     'aria.selectSubject': '教科を選択',
@@ -618,6 +625,8 @@ const TRANSLATIONS = {
     'subjectModal.deleteConfirmTitle': '教科の削除',
     'subjectModal.needAddName': '追加する教科名を入力してください。',
     'subjectModal.maxSubjects': '教科は最大{max}個まで作成できます。',
+    'subjectModal.trialMaxSubjects': '無料体験期間中は教科を最大{max}個まで作成できます。\n買い切りプランをご購入いただくと、最大{paidMax}個まで自由に追加できます！',
+    'add.trialSubjectFull': '無料体験期間中は1教科あたり最大{max}問まで登録できます。\n買い切りプランをご購入いただくと、1教科あたり最大{paidMax}問までたっぷり保存できます！',
 
     'criteriaModal.title': '撃破基準の設定',
     'criteriaModal.sec1Title': '1. 自動クリアの基準',

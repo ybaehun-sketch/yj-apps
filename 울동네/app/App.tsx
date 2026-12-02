@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DetailScreen } from './src/screens/DetailScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
@@ -19,6 +19,12 @@ export default function App() {
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
   const [editingOnboarding, setEditingOnboarding] = useState(false);
   const [selectedPost, setSelectedPost] = useState<WelfarePost | null>(null);
+  const [exitToast, setExitToast] = useState(false);
+
+  const feedBackHandlerRef = useRef<(() => boolean) | null>(null);
+  const lastBackPressRef = useRef(0);
+  const exitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasWebLayerHistoryRef = useRef(false);
 
   useEffect(() => {
     void initializeAdMobAsync();
@@ -52,6 +58,75 @@ export default function App() {
       });
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selectedPost) {
+        setSelectedPost(null);
+        return true;
+      }
+      if (editingOnboarding && prefs) {
+        setEditingOnboarding(false);
+        return true;
+      }
+      if (feedBackHandlerRef.current?.()) {
+        return true;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+
+      lastBackPressRef.current = now;
+      setExitToast(true);
+      if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+      exitToastTimerRef.current = setTimeout(() => {
+        setExitToast(false);
+      }, 2000);
+      return true;
+    });
+
+    return () => subscription.remove();
+  }, [selectedPost, editingOnboarding, prefs]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const hasSubLayer = Boolean(selectedPost || (editingOnboarding && prefs));
+    if (hasSubLayer && !hasWebLayerHistoryRef.current) {
+      hasWebLayerHistoryRef.current = true;
+      window.history.pushState({ uldongneBack: true }, '');
+    } else if (!hasSubLayer) {
+      hasWebLayerHistoryRef.current = false;
+    }
+
+    const handlePopState = () => {
+      if (selectedPost) {
+        hasWebLayerHistoryRef.current = false;
+        setSelectedPost(null);
+        return;
+      }
+      if (editingOnboarding && prefs) {
+        hasWebLayerHistoryRef.current = false;
+        setEditingOnboarding(false);
+        return;
+      }
+      feedBackHandlerRef.current?.();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [selectedPost, editingOnboarding, prefs]);
 
   async function handleSavePrefs(next: UserPreferences) {
     const normalized: UserPreferences = {
@@ -93,8 +168,16 @@ export default function App() {
           onUpdatePrefs={handleSavePrefs}
           onOpenSettings={() => setEditingOnboarding(true)}
           onSelectPost={(post) => setSelectedPost(post)}
+          onRegisterBackHandler={(fn) => {
+            feedBackHandlerRef.current = fn;
+          }}
         />
       )}
+      {exitToast ? (
+        <View style={styles.exitToastBox} pointerEvents="none">
+          <Text style={styles.exitToastText}>한 번 더 누르면 앱이 종료됩니다</Text>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 
@@ -153,5 +236,20 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center'
+  },
+  exitToastBox: {
+    position: 'absolute',
+    bottom: 48,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(32, 33, 36, 0.9)',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    zIndex: 9999
+  },
+  exitToastText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '600'
   }
 });

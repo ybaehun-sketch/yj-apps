@@ -74,6 +74,8 @@ export function hasNativeAdConfigured(): boolean {
 export async function openWithCooldownInterstitial(onOpenTarget: () => void): Promise<void> {
   let opened = false;
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let unsubscribeClosed: (() => void) | null = null;
+  let unsubscribeError: (() => void) | null = null;
 
   const safeOpenTarget = () => {
     if (opened) return;
@@ -82,6 +84,10 @@ export async function openWithCooldownInterstitial(onOpenTarget: () => void): Pr
       clearTimeout(fallbackTimer);
       fallbackTimer = null;
     }
+    unsubscribeClosed?.();
+    unsubscribeClosed = null;
+    unsubscribeError?.();
+    unsubscribeError = null;
     isAdShowing = false;
     try {
       onOpenTarget();
@@ -119,13 +125,11 @@ export async function openWithCooldownInterstitial(onOpenTarget: () => void): Pr
     isAdShowing = true;
     fallbackTimer = setTimeout(safeOpenTarget, FALLBACK_OPEN_TIMEOUT_MS);
 
-    const unsubscribeClosed = interstitialAd.addAdEventListener(AdEventType.CLOSED, () => {
-      unsubscribeClosed();
+    unsubscribeClosed = interstitialAd.addAdEventListener(AdEventType.CLOSED, () => {
       safeOpenTarget();
     });
 
-    const unsubscribeError = interstitialAd.addAdEventListener(AdEventType.ERROR, () => {
-      unsubscribeError();
+    unsubscribeError = interstitialAd.addAdEventListener(AdEventType.ERROR, () => {
       safeOpenTarget();
     });
 

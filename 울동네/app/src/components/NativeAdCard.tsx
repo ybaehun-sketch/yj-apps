@@ -2,6 +2,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { isAdMobReady } from '../services/adService';
 
 interface NativeAdCardProps {
   largeText?: boolean;
@@ -18,17 +19,17 @@ const AD_UNIT_ID = __DEV__ ? TestIds.BANNER : (REAL_BANNER_ID || TestIds.BANNER)
  * - React.memo 적용 및 고정 높이 보장으로 카드 리스트 덜컹거림(레이아웃 시프트) 원천 방지
  */
 export const NativeAdCard = memo(function NativeAdCard({ isDark = false }: NativeAdCardProps) {
-  const [canRender, setCanRender] = useState(false);
+  const [canRender, setCanRender] = useState(() => Platform.OS !== 'web' && isAdMobReady());
   const [adFailed, setAdFailed] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web' || canRender) return;
     // 앱 시작 시 광고 초기화 완료 후 렌더링되도록 0.3초 안전 딜레이 적용
     const timer = setTimeout(() => {
       setCanRender(true);
     }, 300);
     return () => clearTimeout(timer);
-  }, []);
+  }, [canRender]);
 
   // 웹 브라우저 환경에서는 노출하지 않음
   if (Platform.OS === 'web') {

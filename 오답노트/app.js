@@ -3,13 +3,13 @@ import { renderSubjectBar } from './modules/subjectBar.js?v=20261121free';
 import { createMagicEraser } from './modules/magicEraser.js?v=20261121idle';
 import { buildReviewQueue, renderReviewCard } from './modules/reviewDeck.js?v=20261127answer1';
 import { showAlert, showConfirm } from './modules/dialog.js?v=20261121free';
-import { loadLicense, saveLicense, getLicenseStatus } from './modules/trialLicense.js?v=20261125pay';
+import { loadLicense, saveLicense, getLicenseStatus } from './modules/trialLicense.js?v=20261202limit2';
 import {
   fetchLifetimeStorePrice,
   formatStorePrice,
   purchaseLifetime,
   checkLifetimePurchase
-} from './modules/playBilling.js?v=20261125pay';
+} from './modules/playBilling.js?v=20261202csp2';
 import { initRippleFeedback } from './modules/ripple.js?v=20261121event';
 import {
   t,
@@ -18,13 +18,27 @@ import {
   getLangPref,
   setLangPref,
   applyStaticTranslations
-} from './modules/i18n.js?v=20261127welcome1';
+} from './modules/i18n.js?v=20261202limit2';
 
 const WELCOME_GUIDE_SEEN_KEY = 'odabnote_welcome_guide_seen_v1';
 
-const MAX_SUBJECTS = 13;
-const MAX_PROBLEMS_PER_SUBJECT = 50;
+const MAX_SUBJECTS_TRIAL = 4;
+const MAX_SUBJECTS_PAID = 10;
+const MAX_PROBLEMS_PER_SUBJECT_TRIAL = 15;
+const MAX_PROBLEMS_PER_SUBJECT_PAID = 50;
 const MAX_MASTERED_PROBLEMS = 200;
+
+function isPaidLicense() {
+  return getLicenseStatus(license).state === 'purchased';
+}
+
+function getMaxSubjectsLimit() {
+  return isPaidLicense() ? MAX_SUBJECTS_PAID : MAX_SUBJECTS_TRIAL;
+}
+
+function getMaxProblemsPerSubjectLimit() {
+  return isPaidLicense() ? MAX_PROBLEMS_PER_SUBJECT_PAID : MAX_PROBLEMS_PER_SUBJECT_TRIAL;
+}
 
 let state = loadState();
 let license = loadLicense();
@@ -361,11 +375,17 @@ const answerEditor = createPhotoEditorField({
   sizeInput: 'answer-eraser-size'
 });
 
+let currentScreenName = 'home';
+
 function showScreen(name) {
+  currentScreenName = name;
   Object.entries(screens).forEach(([key, el]) => {
     el.classList.toggle('active', key === name);
   });
   window.scrollTo(0, 0);
+  if (name !== 'home') {
+    ensureBackGuard();
+  }
 }
 
 function resolveValidSubject(subj) {
@@ -397,7 +417,7 @@ function pushMasteredProblem(problem) {
 }
 
 function addNewSubject(name) {
-  if (state.subjects.length >= MAX_SUBJECTS) {
+  if (state.subjects.length >= getMaxSubjectsLimit()) {
     return false;
   }
   if (!state.subjects.includes(name)) {
@@ -692,8 +712,9 @@ function restoreMasteredProblem(problemId, { silent = false } = {}) {
   const target = state.masteredProblems.find((item) => item.id === problemId);
   if (!target) return false;
   const targetSubj = resolveValidSubject(target.subject);
-  if (countProblemsInSubject(targetSubj) >= MAX_PROBLEMS_PER_SUBJECT) {
-    showAlert(t('mastered.restoreFull', { subject: formatSubjectLabel(targetSubj), max: MAX_PROBLEMS_PER_SUBJECT }));
+  const maxPerSubj = getMaxProblemsPerSubjectLimit();
+  if (countProblemsInSubject(targetSubj) >= maxPerSubj) {
+    showAlert(t('mastered.restoreFull', { subject: formatSubjectLabel(targetSubj), max: maxPerSubj }));
     return false;
   }
   state.masteredProblems = state.masteredProblems.filter((item) => item.id !== problemId);
@@ -793,7 +814,7 @@ homeEls.btnFabAdd.addEventListener('click', () => {
 
 addEls.btnBack.addEventListener('click', () => showScreen('home'));
 
-addEls.btnSave.addEventListener('click', () => {
+addEls.btnSave.addEventListener('click', async () => {
   const problemText = addEls.inputProblemText.value.trim();
   const answerText = addEls.inputAnswerText.value.trim();
   if (!problemEditor.hasImage() && !problemText) {
@@ -801,8 +822,19 @@ addEls.btnSave.addEventListener('click', () => {
     return;
   }
 
-  if (countProblemsInSubject(addSubject, editingProblemId) >= MAX_PROBLEMS_PER_SUBJECT) {
-    showAlert(t('add.subjectFull', { subject: formatSubjectLabel(addSubject), max: MAX_PROBLEMS_PER_SUBJECT }));
+  const maxPerSubj = getMaxProblemsPerSubjectLimit();
+  if (countProblemsInSubject(addSubject, editingProblemId) >= maxPerSubj) {
+    if (!isPaidLicense()) {
+      await showAlert(
+        t('add.trialSubjectFull', {
+          max: MAX_PROBLEMS_PER_SUBJECT_TRIAL,
+          paidMax: MAX_PROBLEMS_PER_SUBJECT_PAID
+        })
+      );
+      openLicenseModal();
+    } else {
+      showAlert(t('add.subjectFull', { subject: formatSubjectLabel(addSubject), max: maxPerSubj }));
+    }
     return;
   }
 
@@ -952,8 +984,9 @@ function handleReviewAnswer(isCorrect) {
       const mTarget = state.masteredProblems.find((p) => p.id === curr.id);
       if (mTarget) {
         const mSubj = resolveValidSubject(mTarget.subject);
-        if (countProblemsInSubject(mSubj) >= MAX_PROBLEMS_PER_SUBJECT) {
-          showToast(t('review.subjectFullKeepMastered', { subject: formatSubjectLabel(mSubj), max: MAX_PROBLEMS_PER_SUBJECT }), { icon: 'info', duration: 1800 });
+        const maxPerSubj = getMaxProblemsPerSubjectLimit();
+        if (countProblemsInSubject(mSubj) >= maxPerSubj) {
+          showToast(t('review.subjectFullKeepMastered', { subject: formatSubjectLabel(mSubj), max: maxPerSubj }), { icon: 'info', duration: 1800 });
         } else {
           state.masteredProblems = state.masteredProblems.filter((p) => p.id !== curr.id);
           const restored = {
@@ -1217,7 +1250,7 @@ function syncAddSubjectBtnState() {
   subjectModalEls.btnAdd.disabled = !subjectModalEls.inputNew.value.trim();
 }
 
-function handleAddSubjectFromModal() {
+async function handleAddSubjectFromModal() {
   const name = subjectModalEls.inputNew.value.trim();
   if (!name) {
     showAlert(t('subjectModal.needAddName'));
@@ -1227,8 +1260,19 @@ function handleAddSubjectFromModal() {
     showAlert(t('subjectModal.duplicate'));
     return;
   }
-  if (state.subjects.length >= MAX_SUBJECTS) {
-    showAlert(t('subjectModal.maxSubjects', { max: MAX_SUBJECTS }));
+  const limit = getMaxSubjectsLimit();
+  if (state.subjects.length >= limit) {
+    if (!isPaidLicense()) {
+      await showAlert(
+        t('subjectModal.trialMaxSubjects', {
+          max: MAX_SUBJECTS_TRIAL,
+          paidMax: MAX_SUBJECTS_PAID
+        })
+      );
+      openLicenseModal();
+    } else {
+      showAlert(t('subjectModal.maxSubjects', { max: MAX_SUBJECTS_PAID }));
+    }
     return;
   }
   addNewSubject(name);
@@ -1738,6 +1782,76 @@ licenseEls.btnRestore?.addEventListener('click', async () => {
     licenseEls.btnRestore.disabled = false;
   }
 });
+
+let lastBackExitPressAt = 0;
+
+function ensureBackGuard() {
+  try {
+    if (window.history.state?.odabGuard === 'active') return;
+    if (!window.history.state?.odabGuard) {
+      window.history.replaceState({ odabGuard: 'root' }, '');
+    }
+    window.history.pushState({ odabGuard: 'active' }, '');
+  } catch {
+    // 무시
+  }
+}
+
+function handleHardwareBackPress() {
+  const dialogEl = document.getElementById('app-dialog');
+  if (dialogEl && !dialogEl.classList.contains('hidden')) {
+    const cancelBtn = document.getElementById('app-dialog-cancel');
+    const okBtn = document.getElementById('app-dialog-ok');
+    if (cancelBtn && !cancelBtn.classList.contains('hidden')) {
+      cancelBtn.click();
+    } else {
+      okBtn?.click();
+    }
+    ensureBackGuard();
+    return;
+  }
+
+  if (settingsEls.modal?.classList.contains('is-open')) {
+    if (activeDrawerPage !== 'main') {
+      navigateDrawerPage('main');
+    } else {
+      closeSettingsDrawer();
+    }
+    ensureBackGuard();
+    return;
+  }
+
+  if (currentScreenName === 'review') {
+    exitReviewScreen();
+    ensureBackGuard();
+    return;
+  }
+
+  if (currentScreenName === 'add' || currentScreenName === 'mastered') {
+    showScreen('home');
+    ensureBackGuard();
+    return;
+  }
+
+  const now = Date.now();
+  if (now - lastBackExitPressAt < 2000) {
+    lastBackExitPressAt = 0;
+    window.history.back();
+    return;
+  }
+
+  lastBackExitPressAt = now;
+  showToast(t('app.exitConfirmToast'), { icon: 'info', duration: 1800 });
+  ensureBackGuard();
+}
+
+window.addEventListener('popstate', () => {
+  if (window.history.state?.odabGuard === 'active') return;
+  handleHardwareBackPress();
+});
+
+document.addEventListener('pointerdown', ensureBackGuard, { passive: true });
+ensureBackGuard();
 
 // 초기 화면 그리기 및 다국어·테마·물결 터치 반응 연결
 applyStaticTranslations();

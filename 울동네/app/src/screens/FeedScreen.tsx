@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -31,6 +31,7 @@ interface FeedScreenProps {
   onUpdatePrefs: (next: UserPreferences) => void;
   onOpenSettings: () => void;
   onSelectPost: (post: WelfarePost) => void;
+  onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 type FeedRow =
@@ -39,10 +40,23 @@ type FeedRow =
 
 type FeedScope = 'local' | 'national' | 'all';
 
+const OpenMenuPostIdContext = createContext<string | null>(null);
+
+function FeedCellRenderer({ item, children, style, ...rest }: any) {
+  const openMenuPostId = useContext(OpenMenuPostIdContext);
+  const isActive = item?.type === 'post' && item.post.id === openMenuPostId;
+  return (
+    <View {...rest} style={[style, { zIndex: isActive ? 100 : 1 }]}>
+      {children}
+    </View>
+  );
+}
+
 export function FeedScreen({
   prefs,
   onUpdatePrefs,
-  onSelectPost
+  onSelectPost,
+  onRegisterBackHandler
 }: FeedScreenProps) {
   const [posts, setPosts] = useState<WelfarePost[]>([]);
   const [feedScope, setFeedScope] = useState<FeedScope>('all');
@@ -58,6 +72,26 @@ export function FeedScreen({
   const [actionToast, setActionToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollOffsetY = useRef(0);
+  const drawerBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (shareTargetPost) {
+        setShareTargetPost(null);
+        return true;
+      }
+      if (drawerBackHandlerRef.current?.()) {
+        return true;
+      }
+      if (openMenuPostId) {
+        setOpenMenuPostId(null);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, shareTargetPost, openMenuPostId]);
 
   function showToast(msg: string) {
     setActionToast(msg);
@@ -378,18 +412,12 @@ export function FeedScreen({
               </Text>
             </View>
           ) : null}
-          <FlatList
-            data={feedRows}
-            keyExtractor={(item) => (item.type === 'post' ? item.post.id : item.key)}
-            contentContainerStyle={styles.listContent}
-            CellRendererComponent={({ item, index, children, style, ...rest }) => {
-              const isActive = item?.type === 'post' && item.post.id === openMenuPostId;
-              return (
-                <View {...rest} style={[style, { zIndex: isActive ? 100 : 1 }]}>
-                  {children}
-                </View>
-              );
-            }}
+          <OpenMenuPostIdContext.Provider value={openMenuPostId}>
+            <FlatList
+              data={feedRows}
+              keyExtractor={(item) => (item.type === 'post' ? item.post.id : item.key)}
+              contentContainerStyle={styles.listContent}
+              CellRendererComponent={FeedCellRenderer}
             ListHeaderComponent={<View style={{ height: 4 }} />}
             onScroll={(e) => {
               scrollOffsetY.current = e.nativeEvent.contentOffset.y;
@@ -449,6 +477,7 @@ export function FeedScreen({
               </View>
             }
           />
+          </OpenMenuPostIdContext.Provider>
         </View>
       )}
 
@@ -477,6 +506,9 @@ export function FeedScreen({
         }}
         onClose={() => setDrawerOpen(false)}
         onSavePrefs={onUpdatePrefs}
+        onRegisterBackHandler={(fn) => {
+          drawerBackHandlerRef.current = fn;
+        }}
       />
 
       {/* 카드 캡처 + 앱 소개/다운로드 배너 공유 모달 */}
