@@ -91,6 +91,12 @@ const LANG_BUTTONS: Array<{ lang: GuideLang; label: string }> = [
   { lang: "zh-TW", label: "🇹🇼 繁體中文" },
 ];
 
+function extractOgImage(body: string): string | null {
+  const match = body.match(/!\[[^\]]*\]\(((?:https:\/\/|\/api\/public\/guide-image\/)[^)\s]+)\)/);
+  if (!match?.[1]) return null;
+  return match[1].startsWith("/") ? `https://dreamsoban.app${match[1]}` : match[1];
+}
+
 export function buildGuideHead(
   loaderData: { title: string; description: string | null; body: string } | undefined,
   slug: string,
@@ -108,6 +114,7 @@ export function buildGuideHead(
   const title = `${loaderData.title} — 꿈소반`;
   const desc = loaderData.description || loaderData.body.slice(0, 120);
   const canonicalUrl = `https://dreamsoban.app${guidePathForLang(baseSlug, lang)}`;
+  const ogImage = extractOgImage(loaderData.body);
 
   return {
     meta: [
@@ -116,7 +123,14 @@ export function buildGuideHead(
       { property: "og:title", content: title },
       { property: "og:description", content: desc },
       { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:url", content: canonicalUrl },
+      ...(ogImage
+        ? [
+            { property: "og:image", content: ogImage },
+            { name: "twitter:card", content: "summary_large_image" },
+            { name: "twitter:image", content: ogImage },
+          ]
+        : [{ name: "twitter:card", content: "summary" }]),
     ],
     links: [
       { rel: "canonical", href: canonicalUrl },

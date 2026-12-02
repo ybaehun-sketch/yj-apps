@@ -26,6 +26,12 @@ export function guideDetailQuery(slug: string, lang?: GuideLang) {
   });
 }
 
+function extractOgImage(body: string): string {
+  const match = body.match(/!\[[^\]]*\]\(((?:https:\/\/|\/api\/public\/guide-image\/)[^)\s]+)\)/);
+  if (!match?.[1]) return "https://teacuptarot.com/og-image.jpg";
+  return match[1].startsWith("/") ? `https://teacuptarot.com${match[1]}` : match[1];
+}
+
 export function buildGuideHead(
   loaderData: { title: string; description: string | null; body: string } | undefined,
   slug: string,
@@ -43,6 +49,7 @@ export function buildGuideHead(
   const title = `${loaderData.title} — 찻잔 타로`;
   const desc = loaderData.description || loaderData.body.slice(0, 120);
   const canonicalUrl = `https://teacuptarot.com${guidePathForLang(baseSlug, lang)}`;
+  const ogImage = extractOgImage(loaderData.body);
 
   return {
     meta: [
@@ -51,7 +58,10 @@ export function buildGuideHead(
       { property: "og:title", content: title },
       { property: "og:description", content: desc },
       { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:url", content: canonicalUrl },
+      { property: "og:image", content: ogImage },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: ogImage },
     ],
     links: [
       { rel: "canonical", href: canonicalUrl },

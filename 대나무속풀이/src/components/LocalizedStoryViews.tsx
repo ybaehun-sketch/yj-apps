@@ -87,6 +87,12 @@ const LANG_BUTTONS: Array<{ lang: StoryLang; label: string }> = [
   { lang: "zh-TW", label: "🇹🇼 繁體中文" },
 ];
 
+function extractOgImage(body: string): string | null {
+  const match = body.match(/!\[[^\]]*\]\(((?:https:\/\/|\/api\/public\/story-image\/)[^)\s]+)\)/);
+  if (!match?.[1]) return null;
+  return match[1].startsWith("/") ? `https://bambooforest.app${match[1]}` : match[1];
+}
+
 export function buildStoryHead(
   loaderData: { title: string; description: string | null; body: string } | undefined,
   slug: string,
@@ -104,6 +110,7 @@ export function buildStoryHead(
   const title = `${loaderData.title} — 대나무숲 속풀이`;
   const desc = loaderData.description || loaderData.body.slice(0, 120);
   const canonicalUrl = `https://bambooforest.app${storyPathForLang(baseSlug, lang)}`;
+  const ogImage = extractOgImage(loaderData.body);
 
   return {
     meta: [
@@ -112,7 +119,14 @@ export function buildStoryHead(
       { property: "og:title", content: title },
       { property: "og:description", content: desc },
       { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:url", content: canonicalUrl },
+      ...(ogImage
+        ? [
+            { property: "og:image", content: ogImage },
+            { name: "twitter:card", content: "summary_large_image" },
+            { name: "twitter:image", content: ogImage },
+          ]
+        : [{ name: "twitter:card", content: "summary" }]),
     ],
     links: [
       { rel: "canonical", href: canonicalUrl },

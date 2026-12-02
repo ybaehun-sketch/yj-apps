@@ -28,13 +28,15 @@ export const Route = createFileRoute("/sitemap.xml")({
         const pageSize = 1000;
         for (let offset = 0; ; ) {
           const { data, error } = await supabase
-            .from("dream_guides").select("slug").eq("published", true)
+            .from("dream_guides").select("slug, updated_at, created_at").eq("published", true)
             .order("slug").range(offset, offset + pageSize - 1);
           if (error) return new Response("Sitemap error", { status: 500, headers: { "Cache-Control": "no-store" } });
           if (!data || data.length === 0) break;
           for (const row of data) {
             const { baseSlug, postLang } = parseGuideSlug(row.slug);
-            urls.push(`<url><loc>${BASE_URL}${esc(guidePathForLang(encodeURIComponent(baseSlug), postLang))}</loc></url>`);
+            const rawDate = row.updated_at ?? row.created_at;
+            const lastmod = rawDate ? `<lastmod>${rawDate.slice(0, 10)}</lastmod>` : "";
+            urls.push(`<url><loc>${BASE_URL}${esc(guidePathForLang(encodeURIComponent(baseSlug), postLang))}</loc>${lastmod}</url>`);
           }
           offset += data.length;
         }
