@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getStory } from "@/lib/stories.functions";
 import { storiesQuery } from "@/lib/stories-query";
 import {
   parseStorySlug,
   selectLocalizedStories,
+  selectRelatedStories,
   storyListPathForLang,
   storyPathForLang,
   type StoryLang,
@@ -31,6 +32,8 @@ const COPY: Record<
     ctaTitle: string;
     ctaDesc: string;
     ctaBtn: string;
+    relatedTitle: string;
+    viewAll: string;
     locale: string;
   }
 > = {
@@ -43,6 +46,8 @@ const COPY: Record<
     ctaTitle: "아직 속이 답답하신가요?",
     ctaDesc: "아무에게도 말 못 할 이야기, 대나무숲에 외치고 흔적 없이 태우세요.",
     ctaBtn: "🔥 대나무숲에 외치러 가기",
+    relatedTitle: "비슷한 관심사 추천 글",
+    viewAll: "전체 글 보기",
     locale: "ko-KR",
   },
   en: {
@@ -54,6 +59,8 @@ const COPY: Record<
     ctaTitle: "Still carrying something heavy?",
     ctaDesc: "Let it out in Bamboo Forest and burn the worry away without leaving a trace.",
     ctaBtn: "🔥 Go Vent Safely",
+    relatedTitle: "Related Reads",
+    viewAll: "All Columns",
     locale: "en-US",
   },
   ja: {
@@ -65,6 +72,8 @@ const COPY: Record<
     ctaTitle: "まだ胸につかえていることがありますか？",
     ctaDesc: "誰にも言えない本音を竹林に吐き出して、跡形もなく燃やしてしまいましょう。",
     ctaBtn: "🔥 竹林で吐き出す",
+    relatedTitle: "あわせて読みたい記事",
+    viewAll: "記事一覧へ",
     locale: "ja-JP",
   },
   "zh-TW": {
@@ -76,6 +85,8 @@ const COPY: Record<
     ctaTitle: "心裡還是覺得悶悶的嗎？",
     ctaDesc: "把說不出口的煩惱留在竹林裡，讓它不留痕跡地化作輕煙。",
     ctaBtn: "🔥 去竹林抒發心情",
+    relatedTitle: "相關推薦閱讀",
+    viewAll: "查看全部文章",
     locale: "zh-TW",
   },
 };
@@ -206,7 +217,14 @@ export function LocalizedStoryListPage({ lang }: { lang: StoryLang }) {
 export function LocalizedStoryDetailPage({ slug, lang }: { slug: string; lang: StoryLang }) {
   const { baseSlug } = parseStorySlug(slug);
   const { data: g } = useSuspenseQuery(storyDetailQuery(baseSlug, lang));
+  const { data: allStories = [] } = useQuery(storiesQuery);
   const c = COPY[lang];
+  const relatedStories = selectRelatedStories(
+    allStories,
+    { slug: baseSlug, title: g.title, description: g.description ?? null },
+    lang,
+    4,
+  );
 
   return (
     <main className="mx-auto max-w-[840px] px-5 py-10 pb-12">
@@ -232,6 +250,38 @@ export function LocalizedStoryDetailPage({ slug, lang }: { slug: string; lang: S
           <Link to="/">{c.ctaBtn}</Link>
         </Button>
       </section>
+      {relatedStories.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-bold">{c.relatedTitle}</h2>
+            <Link
+              to={storyListPathForLang(lang)}
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {c.viewAll}
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {relatedStories.map((item) => (
+              <Link
+                key={item.slug}
+                to={storyPathForLang(item.slug, lang)}
+                className="flex flex-col justify-between rounded-2xl border border-border bg-card/70 p-4 transition hover:border-primary"
+              >
+                <div>
+                  <h3 className="font-serif text-base font-bold leading-snug line-clamp-2">{item.title}</h3>
+                  {item.description && (
+                    <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                  )}
+                </div>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  {new Date(item.created_at).toLocaleDateString(c.locale)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

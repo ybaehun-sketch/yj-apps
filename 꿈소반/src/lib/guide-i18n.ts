@@ -74,3 +74,57 @@ export function selectLocalizedGuides<T extends { slug: string; created_at?: str
   }
   return result;
 }
+
+const RELATED_STOP_WORDS = new Set([
+  "꿈해몽", "해몽", "의미", "풀이", "상황", "정리", "이야기", "방법", "이유", "마음",
+  "dream", "dreams", "meaning", "interpretation", "guide", "how", "what", "why", "the", "and", "for", "with", "your", "that", "this", "from",
+]);
+
+function tokenizeForRelated(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const cleaned = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
+  for (const raw of cleaned.split(/\s+/)) {
+    const t = raw.trim();
+    if (t.length < 2 || RELATED_STOP_WORDS.has(t)) continue;
+    tokens.add(t);
+  }
+  return tokens;
+}
+
+export function selectRelatedGuides<
+  T extends { slug: string; title: string; description: string | null; created_at: string },
+>(
+  guides: T[],
+  current: { slug: string; title: string; description: string | null },
+  lang: GuideLang,
+  limit = 4,
+): T[] {
+  const { baseSlug } = parseGuideSlug(current.slug);
+  const localized = selectLocalizedGuides(guides, lang).filter((g) => g.slug !== baseSlug);
+  if (localized.length === 0) return [];
+
+  const titleTokens = tokenizeForRelated(current.title);
+  const descTokens = tokenizeForRelated(current.description ?? "");
+
+  return localized
+    .map((item) => {
+      const itemTitleTokens = tokenizeForRelated(item.title);
+      const itemDescTokens = tokenizeForRelated(item.description ?? "");
+      let score = 0;
+      for (const tok of titleTokens) {
+        if (itemTitleTokens.has(tok)) score += 3;
+        else if (itemDescTokens.has(tok)) score += 1;
+      }
+      for (const tok of descTokens) {
+        if (itemTitleTokens.has(tok)) score += 2;
+        else if (itemDescTokens.has(tok)) score += 1;
+      }
+      return { item, score };
+    })
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.item.created_at.localeCompare(a.item.created_at);
+    })
+    .slice(0, limit)
+    .map((x) => x.item);
+}

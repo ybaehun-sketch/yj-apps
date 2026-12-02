@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getGuide, listGuides } from "@/lib/guides.functions";
 import {
   guideListPathForLang,
   guidePathForLang,
   parseGuideSlug,
   selectLocalizedGuides,
+  selectRelatedGuides,
   type GuideLang,
 } from "@/lib/guide-i18n";
 import { GuideBody } from "@/components/GuideBody";
@@ -35,6 +36,8 @@ const COPY: Record<
     ctaTitle: string;
     ctaDesc: string;
     ctaBtn: string;
+    relatedTitle: string;
+    viewAll: string;
     locale: string;
   }
 > = {
@@ -47,6 +50,8 @@ const COPY: Record<
     ctaTitle: "내 꿈은 어떤 의미일까?",
     ctaDesc: "꿈 내용을 적으면 AI가 전통 해몽과 심리학으로 풀어드려요.",
     ctaBtn: "🌙 내 꿈 직접 풀기",
+    relatedTitle: "비슷한 관심사 추천 글",
+    viewAll: "전체 글 보기",
     locale: "ko-KR",
   },
   en: {
@@ -58,6 +63,8 @@ const COPY: Record<
     ctaTitle: "Wondering what your dream meant?",
     ctaDesc: "Share your dream on DreamSoban for a thoughtful AI interpretation.",
     ctaBtn: "🌙 Interpret My Dream",
+    relatedTitle: "Related Dream Guides",
+    viewAll: "All Guides",
     locale: "en-US",
   },
   ja: {
@@ -69,6 +76,8 @@ const COPY: Record<
     ctaTitle: "あなたの夢が伝えるメッセージは？",
     ctaDesc: "夢の内容を入力すると、AIが丁寧に夢の意味を読み解きます。",
     ctaBtn: "🌙 夢を無料で診断する",
+    relatedTitle: "あわせて読みたい記事",
+    viewAll: "記事一覧へ",
     locale: "ja-JP",
   },
   "zh-TW": {
@@ -80,6 +89,8 @@ const COPY: Record<
     ctaTitle: "想知道你的夢代表什麼嗎？",
     ctaDesc: "寫下夢境內容，讓 AI 為你進行溫柔又清晰的解夢分析。",
     ctaBtn: "🌙 立即免費解夢",
+    relatedTitle: "相關推薦閱讀",
+    viewAll: "查看全部文章",
     locale: "zh-TW",
   },
 };
@@ -208,7 +219,14 @@ export function LocalizedGuideListPage({ lang }: { lang: GuideLang }) {
 export function LocalizedGuideDetailPage({ slug, lang }: { slug: string; lang: GuideLang }) {
   const { baseSlug } = parseGuideSlug(slug);
   const { data: g } = useSuspenseQuery(guideDetailQuery(baseSlug, lang));
+  const { data: allGuides = [] } = useQuery(guidesListQuery);
   const c = COPY[lang];
+  const relatedGuides = selectRelatedGuides(
+    allGuides,
+    { slug: baseSlug, title: g.title, description: g.description ?? null },
+    lang,
+    4,
+  );
 
   return (
     <main className="mx-auto max-w-[840px] px-5 py-10">
@@ -234,6 +252,38 @@ export function LocalizedGuideDetailPage({ slug, lang }: { slug: string; lang: G
           <Link to="/">{c.ctaBtn}</Link>
         </Button>
       </section>
+      {relatedGuides.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-bold">{c.relatedTitle}</h2>
+            <Link
+              to={guideListPathForLang(lang)}
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {c.viewAll}
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {relatedGuides.map((item) => (
+              <Link
+                key={item.slug}
+                to={guidePathForLang(item.slug, lang)}
+                className="glass flex flex-col justify-between rounded-2xl p-4 transition hover:border-primary"
+              >
+                <div>
+                  <h3 className="font-serif text-base font-bold leading-snug line-clamp-2">{item.title}</h3>
+                  {item.description && (
+                    <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                  )}
+                </div>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  {new Date(item.created_at).toLocaleDateString(c.locale)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

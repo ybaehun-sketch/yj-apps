@@ -7,6 +7,7 @@ import {
   guidePathForLang,
   parseGuideSlug,
   selectLocalizedGuides,
+  selectRelatedGuides,
   type GuideLang,
 } from "@/lib/guide-i18n";
 import { GuideBody } from "@/components/GuideBody";
@@ -161,7 +162,14 @@ export function LocalizedGuideDetailPage({ slug, fixedLang }: { slug: string; fi
     queryFn: () => getGuide({ data: { slug: baseSlug, lang: activeLang } }),
     initialData: initialGuide,
   });
+  const { data: allGuides = [] } = useQuery(guidesListQuery);
   const g = localizedGuide ?? initialGuide;
+  const relatedGuides = selectRelatedGuides(
+    allGuides,
+    { slug: baseSlug, title: g.title, description: g.description ?? null },
+    activeLang,
+    4,
+  );
   const locale =
     activeLang === "ja"
       ? "ja-JP"
@@ -170,6 +178,37 @@ export function LocalizedGuideDetailPage({ slug, fixedLang }: { slug: string; fi
         : activeLang === "en"
           ? "en-US"
           : "ko-KR";
+
+  const detailCopy = {
+    ko: {
+      ctaTitle: "혼자 마음 정리하기 힘들다면",
+      ctaDesc: "지금 이 고민, 옆집 언니와 타로 3장으로 풀어봐요.",
+      ctaBtn: "무료 타로 보러 가기",
+      relatedTitle: "비슷한 관심사 추천 글",
+      viewAll: "전체 글 보기",
+    },
+    en: {
+      ctaTitle: "Still sorting through your thoughts?",
+      ctaDesc: "Try a 3-card tarot reading on Teacup Tarot for a warm perspective.",
+      ctaBtn: "Try Free Tarot Reading",
+      relatedTitle: "Related Reads",
+      viewAll: "All Guides",
+    },
+    ja: {
+      ctaTitle: "ひとりで抱え込まずに",
+      ctaDesc: "今のモヤモヤを、3枚のタロットカードでやさしく整理してみませんか。",
+      ctaBtn: "無料タロットを占う",
+      relatedTitle: "あわせて読みたい記事",
+      viewAll: "記事一覧へ",
+    },
+    "zh-TW": {
+      ctaTitle: "一個人整理思緒很累嗎？",
+      ctaDesc: "現在就透過三張塔羅牌，陪你溫柔看清眼前的心事。",
+      ctaBtn: "免費體驗塔羅占卜",
+      relatedTitle: "相關推薦閱讀",
+      viewAll: "查看全部文章",
+    },
+  }[activeLang];
 
   return (
     <main className="mx-auto max-w-[840px] px-5 py-10">
@@ -181,12 +220,44 @@ export function LocalizedGuideDetailPage({ slug, fixedLang }: { slug: string; fi
         </div>
       </article>
       <section className="mt-8 rounded-3xl border border-primary/30 bg-accent/40 p-6 text-center">
-        <p className="font-serif text-lg font-bold">혼자 마음 정리하기 힘들다면</p>
-        <p className="mt-1 text-sm text-muted-foreground">지금 이 고민, 옆집 언니와 타로 3장으로 풀어봐요.</p>
+        <p className="font-serif text-lg font-bold">{detailCopy.ctaTitle}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{detailCopy.ctaDesc}</p>
         <Button asChild className="mt-4">
-          <Link to="/">무료 타로 보러 가기</Link>
+          <Link to="/">{detailCopy.ctaBtn}</Link>
         </Button>
       </section>
+      {relatedGuides.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-bold">{detailCopy.relatedTitle}</h2>
+            <Link
+              to={guideListPathForLang(activeLang)}
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {detailCopy.viewAll}
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {relatedGuides.map((item) => (
+              <Link
+                key={item.slug}
+                to={guidePathForLang(item.slug, activeLang)}
+                className="flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-warm transition hover:border-primary"
+              >
+                <div>
+                  <h3 className="font-serif text-base font-bold leading-snug line-clamp-2">{item.title}</h3>
+                  {item.description && (
+                    <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                  )}
+                </div>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  {new Date(item.created_at).toLocaleDateString(locale)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
