@@ -189,6 +189,16 @@ export function DetailScreen({
           </View>
         </View>
 
+        <View style={styles.actions}>
+          <TouchableOpacity onPress={handleOpenSource} style={styles.primaryBtn}>
+            <Text style={styles.primaryBtnText}>
+              {post.has_attachment_only
+                ? '공고 원문·첨부파일 확인 ↗'
+                : '공고 원문 / 신청 바로가기 ↗'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={[styles.detailCard, isDark && styles.detailCardDark]}>
           {detailParagraphs.map((paragraph, idx) => (
             <Text
@@ -206,16 +216,6 @@ export function DetailScreen({
           ))}
         </View>
 
-        <View style={styles.actions}>
-          <TouchableOpacity onPress={handleOpenSource} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>
-              {post.has_attachment_only
-                ? '공고 원문·첨부파일 확인 ↗'
-                : '공고 원문 / 신청 바로가기 ↗'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={styles.disclaimerBox}>
           <Text style={styles.disclaimerText}>
             공식 출처: {post.org_name}{'\n'}
@@ -230,80 +230,88 @@ export function DetailScreen({
 const styles = StyleSheet.create({
   wrapper: {
     flex: 1,
-    backgroundColor: '#eff2f6'
+    backgroundColor: '#f6f7fb'
   },
   wrapperDark: {
-    backgroundColor: '#12151b'
+    backgroundColor: '#11151d'
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e3e7ed'
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    backgroundColor: '#f6f7fb'
   },
   headerDark: {
-    backgroundColor: '#171b23',
-    borderBottomColor: '#2d323e'
+    backgroundColor: '#11151d'
   },
   backBtn: {
-    paddingVertical: 4
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 1
   },
   backText: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#1a73e8'
+    color: '#2563eb'
   },
   headerOrg: {
-    fontSize: 13,
-    color: '#5f6368'
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748b'
   },
   content: {
-    padding: 18,
-    paddingBottom: 28
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 32
   },
   badges: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 10
+    marginBottom: 12
   },
   badge: {
-    backgroundColor: '#e8f0fe',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
+    backgroundColor: '#e0edff',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1a73e8'
+    color: '#2563eb'
   },
   categoryPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999
   },
   category: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#5f6368'
+    color: '#475569'
   },
   deadline: {
     marginLeft: 'auto',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#c5221f'
+    color: '#dc2626'
   },
   title: {
     fontSize: 22,
-    fontWeight: '700',
-    color: '#202124',
+    fontWeight: '800',
+    color: '#111827',
     lineHeight: 30,
+    letterSpacing: -0.3,
     marginBottom: 16
   },
   titleLarge: {
@@ -325,25 +333,27 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   summaryBox: {
-    backgroundColor: '#eef4ff',
-    borderWidth: 1,
-    borderColor: '#cfe0fc',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 14,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    elevation: 2
   },
   summaryBoxDark: {
-    backgroundColor: '#1a2230',
-    borderColor: '#2d3544'
+    backgroundColor: '#1c212b'
   },
   summaryLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#1a73e8',
-    marginBottom: 10
+    color: '#2563eb',
+    marginBottom: 12
   },
   summaryRowsWrap: {
-    gap: 10
+    gap: 11
   },
   summaryRow: {
     flexDirection: 'row',
@@ -352,52 +362,51 @@ const styles = StyleSheet.create({
   },
   summaryKeyBadge: {
     width: 66,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#d2e3fc',
-    borderRadius: 6,
-    paddingVertical: 3,
+    backgroundColor: '#eff6ff',
+    borderRadius: 8,
+    paddingVertical: 4,
     alignItems: 'center',
     marginTop: 1
   },
   summaryKeyBadgeDark: {
-    backgroundColor: '#233554',
-    borderColor: '#364d75'
+    backgroundColor: '#233554'
   },
   summaryKeyText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1967d2'
+    color: '#2563eb'
   },
   summaryKeyTextDark: {
-    color: '#8ab4f8'
+    color: '#93c5fd'
   },
   summaryText: {
     flex: 1,
     fontSize: 15,
-    color: '#202124',
+    color: '#1e293b',
     lineHeight: 23
   },
   detailCard: {
-    backgroundColor: '#fcfbf8',
-    borderWidth: 1,
-    borderColor: '#dfe3ea',
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 20
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    elevation: 2
   },
   detailCardDark: {
-    backgroundColor: '#1e222a',
-    borderColor: '#323844'
+    backgroundColor: '#1c212b'
   },
   detailText: {
     fontSize: 15,
-    color: '#3c4043',
+    color: '#334155',
     lineHeight: 25,
     marginBottom: 12
   },
   detailTextDark: {
-    color: '#e8eaed'
+    color: '#e2e8f0'
   },
   detailTextLast: {
     marginBottom: 0
@@ -407,34 +416,39 @@ const styles = StyleSheet.create({
     lineHeight: 29
   },
   textDark: {
-    color: '#f1f3f4'
+    color: '#f8fafc'
   },
   textMutedDark: {
-    color: '#9aa0a6'
+    color: '#94a3b8'
   },
   actions: {
     gap: 10,
-    marginBottom: 24
+    marginBottom: 16
   },
   primaryBtn: {
-    backgroundColor: '#1a73e8',
-    borderRadius: 12,
-    paddingVertical: 15,
-    alignItems: 'center'
+    backgroundColor: '#2563eb',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    shadowColor: '#2563eb',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    elevation: 4
   },
   primaryBtnText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700'
   },
   disclaimerBox: {
     borderTopWidth: 1,
-    borderTopColor: '#dadce0',
+    borderTopColor: '#e2e8f0',
     paddingTop: 14
   },
   disclaimerText: {
     fontSize: 12,
-    color: '#5f6368',
+    color: '#64748b',
     lineHeight: 19
   }
 });

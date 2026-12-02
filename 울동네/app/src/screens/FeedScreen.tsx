@@ -318,7 +318,7 @@ export function FeedScreen({
               ]}
               numberOfLines={1}
             >
-              내 동네 ({prefs.regionSigungu})
+              내 동네
             </Text>
           </TouchableOpacity>
 
@@ -437,19 +437,14 @@ export function FeedScreen({
                   largeText={prefs.largeText}
                   isDark={isDark}
                   isFavorite={favoriteIdSet.has(item.post.id)}
-                  isExpanded={expandedPostIds.has(item.post.id)}
+                  isExpanded={false}
                   isMenuOpen={openMenuPostId === item.post.id}
                   onPress={() => {
                     if (openMenuPostId) {
                       setOpenMenuPostId(null);
                       return;
                     }
-                    setExpandedPostIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(item.post.id)) next.delete(item.post.id);
-                      else next.add(item.post.id);
-                      return next;
-                    });
+                    onSelectPost(item.post);
                   }}
                   onOpenDetail={() => {
                     if (openMenuPostId) {
@@ -526,22 +521,22 @@ export function FeedScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f5f8'
+    backgroundColor: '#f6f7fb'
   },
   containerDark: {
-    backgroundColor: '#12151c'
+    backgroundColor: '#11151d'
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingTop: 14,
     paddingBottom: 10,
-    backgroundColor: '#ffffff'
+    backgroundColor: '#f6f7fb'
   },
   topBarDark: {
-    backgroundColor: '#171b23'
+    backgroundColor: '#11151d'
   },
   brandWrap: {
     flexDirection: 'row',
@@ -549,41 +544,51 @@ const styles = StyleSheet.create({
     gap: 8
   },
   appTitle: {
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: '800',
-    color: '#191f28',
-    letterSpacing: -0.5
+    color: '#111827',
+    letterSpacing: -0.6
   },
   regionTag: {
-    backgroundColor: '#f2f4f6',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 1
   },
   regionTagDark: {
-    backgroundColor: '#1e2430'
+    backgroundColor: '#1c212b'
   },
   regionTagText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1a73e8'
+    color: '#2563eb'
   },
   regionTagTextDark: {
-    color: '#8ab4f8'
+    color: '#93c5fd'
   },
   settingsBtn: {
-    backgroundColor: '#f2f4f6',
-    borderRadius: 8,
-    paddingHorizontal: 11,
-    paddingVertical: 5.5
+    backgroundColor: '#ffffff',
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 1
   },
   settingsBtnDark: {
-    backgroundColor: '#1e2430'
+    backgroundColor: '#1c212b'
   },
   settingsBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#4e5968'
+    color: '#475569'
   },
   topActions: {
     flexDirection: 'row',
@@ -591,43 +596,40 @@ const styles = StyleSheet.create({
     gap: 6
   },
   scopeHeaderWrap: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#edf0f5'
+    backgroundColor: '#f6f7fb',
+    paddingHorizontal: 20,
+    paddingBottom: 8
   },
   scopeHeaderWrapDark: {
-    backgroundColor: '#171b23',
-    borderBottomColor: '#252a36'
+    backgroundColor: '#11151d'
   },
   scopeTabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#f2f4f6',
-    borderRadius: 12,
-    padding: 3,
-    gap: 3
+    backgroundColor: '#eaeef5',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4
   },
   scopeTabContainerDark: {
-    backgroundColor: '#12151c'
+    backgroundColor: '#1a1f29'
   },
   scopeTabBtn: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9
+    borderRadius: 11
   },
   scopeTabBtnActive: {
-    backgroundColor: '#1a73e8',
-    shadowColor: '#1a73e8',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2
+    backgroundColor: '#2563eb',
+    shadowColor: '#2563eb',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 3
   },
   scopeTabBtnActiveDark: {
-    backgroundColor: '#1a73e8'
+    backgroundColor: '#3b82f6'
   },
   scopeTabBtnDark: {
     backgroundColor: 'transparent'
@@ -635,66 +637,74 @@ const styles = StyleSheet.create({
   scopeTabText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#4e5968'
+    color: '#64748b'
   },
   scopeTabTextActive: {
     color: '#ffffff',
     fontWeight: '700'
   },
   keywordScrollView: {
-    marginTop: 8
+    marginTop: 10
   },
   keywordScrollContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6
+    gap: 7,
+    paddingVertical: 2
   },
   keywordEditPill: {
-    backgroundColor: '#f2f4f6',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 11,
+    paddingVertical: 5.5,
+    borderRadius: 999,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1
   },
   keywordEditPillDark: {
-    backgroundColor: '#1f2533'
+    backgroundColor: '#1c212b'
   },
   keywordEditText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#6b7684'
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#2563eb'
   },
   keywordPill: {
-    backgroundColor: '#f2f4f6',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 11,
+    paddingVertical: 5.5,
+    borderRadius: 999,
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1
   },
   keywordPillDark: {
-    backgroundColor: '#1f2533'
+    backgroundColor: '#1c212b'
   },
   keywordPillText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#4e5968'
+    color: '#475569'
   },
   feedWrap: {
     flex: 1
   },
   pullBanner: {
-    backgroundColor: '#f8fbff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#d2e3fc',
+    backgroundColor: '#eff6ff',
     paddingVertical: 8,
     alignItems: 'center'
   },
   pullBannerDark: {
-    backgroundColor: '#1a2230',
-    borderBottomColor: '#2d3544'
+    backgroundColor: '#1a2230'
   },
   pullBannerText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#1a73e8'
+    color: '#2563eb'
   },
   centerBox: {
     flex: 1,
@@ -702,8 +712,9 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   listContent: {
-    padding: 16,
-    paddingBottom: 24
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 28
   },
   emptyBox: {
     paddingVertical: 60,
@@ -711,39 +722,43 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
-    color: '#6b7684'
+    color: '#64748b'
   },
   bottomNotice: {
-    borderTopWidth: 1,
-    borderTopColor: '#edf0f5',
     backgroundColor: '#ffffff',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignItems: 'center'
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 6
   },
   bottomNoticeDark: {
-    borderTopColor: '#252a36',
-    backgroundColor: '#161920'
+    backgroundColor: '#171b24'
   },
   bottomNoticeText: {
     fontSize: 11,
-    color: '#8b95a1',
+    color: '#94a3b8',
     textAlign: 'center'
   },
   textDark: {
-    color: '#f1f3f4'
+    color: '#f8fafc'
   },
   textMutedDark: {
-    color: '#9aa0a6'
+    color: '#94a3b8'
   },
   toastBox: {
     position: 'absolute',
-    bottom: 52,
+    bottom: 58,
     alignSelf: 'center',
-    backgroundColor: 'rgba(25, 31, 40, 0.92)',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
+    backgroundColor: 'rgba(17, 24, 39, 0.92)',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
     zIndex: 120
   },
   toastText: {

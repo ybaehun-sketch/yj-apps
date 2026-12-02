@@ -37,10 +37,10 @@ export function getDdayLabel(deadlineDate: string | null): {
 }
 
 export const UNIFIED_CATEGORY_PILL_COLOR = {
-  bg: '#fff1e8',
-  text: '#b85418',
-  bgDark: '#3b261c',
-  textDark: '#f6b187'
+  bg: '#eef4ff',
+  text: '#2563eb',
+  bgDark: '#1e293b',
+  textDark: '#93c5fd'
 };
 
 export const CATEGORY_PILL_COLORS: Record<string, { bg: string; text: string; bgDark: string; textDark: string }> = {
@@ -69,18 +69,22 @@ export function WelfareCard({
   onDelete
 }: WelfareCardProps) {
   const dday = getDdayLabel(post.deadline_date);
-  const catStyle = CATEGORY_PILL_COLORS[post.category] ?? UNIFIED_CATEGORY_PILL_COLOR;
-  const displayTags =
-    matchedKeywords && matchedKeywords.length > 0
-      ? matchedKeywords.map((kw) => `#${kw}`)
-      : [post.category];
+  const isNational = post.region_code === '00000';
+  const subtitleLabel = isNational
+    ? post.org_name
+      ? `전국 공통 · ${post.org_name}`
+      : '전국 공통'
+    : post.org_name || post.region_sigungu;
+  const primaryCategoryLabel =
+    matchedKeywords && matchedKeywords.length > 0 ? `#${matchedKeywords[0]}` : post.category;
+  const statusLabel = dday ? dday.label : '상시접수';
   const summaryRows = parseSummaryRows(post.app_summary_3lines).slice(0, 3);
   const keepAllStyle = Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as any) : undefined;
 
   return (
     <View style={[styles.cardWrap, isMenuOpen && styles.cardWrapActive]}>
       <TouchableOpacity
-        activeOpacity={0.75}
+        activeOpacity={0.78}
         onPress={onPress}
         style={[
           styles.card,
@@ -88,41 +92,19 @@ export function WelfareCard({
           isDark && styles.cardDark
         ]}
       >
-        <View style={[styles.badgeRow, !isExpanded && styles.badgeRowCollapsed]}>
-          <View style={styles.regionBadge}>
-            <Text style={styles.regionBadgeText}>
-              {post.region_code === '00000' ? '전국 공통' : post.region_sigungu}
-            </Text>
-          </View>
-          {displayTags.map((tag) => (
-            <View
-              key={tag}
-              style={[
-                styles.categoryPill,
-                { backgroundColor: isDark ? catStyle.bgDark : catStyle.bg }
-              ]}
-            >
-              <Text
-                style={[
-                  styles.categoryText,
-                  { color: isDark ? catStyle.textDark : catStyle.text }
-                ]}
-              >
-                {tag}
-              </Text>
-            </View>
-          ))}
+        {/* 상단: 왼쪽 작은 출처/지역 부제 · 오른쪽 카테고리 아이콘 + 즐겨찾기 + 더보기 */}
+        <View style={[styles.topMetaRow, !isExpanded && styles.topMetaRowCollapsed]}>
+          <Text
+            style={[styles.subtitleText, isDark && styles.textMutedDark]}
+            numberOfLines={1}
+          >
+            {subtitleLabel}
+          </Text>
+
           <View style={styles.rightActionWrap}>
             {isFavorite ? (
               <View style={[styles.favBadge, isDark && styles.favBadgeDark]}>
                 <Text style={styles.favBadgeText}>★</Text>
-              </View>
-            ) : null}
-            {dday ? (
-              <View style={[styles.ddayBadge, dday.isUrgent && styles.ddayUrgent]}>
-                <Text style={[styles.ddayText, dday.isUrgent && styles.ddayUrgentText]}>
-                  {dday.label}
-                </Text>
               </View>
             ) : null}
             {onToggleMenu ? (
@@ -141,66 +123,103 @@ export function WelfareCard({
           </View>
         </View>
 
-      <Text
-        style={[
-          styles.title,
-          !isExpanded && styles.titleCollapsed,
-          largeText && styles.titleLarge,
-          isDark && styles.textDark,
-          keepAllStyle
-        ]}
-        numberOfLines={2}
-      >
-        {post.app_title}
-      </Text>
+        {/* 가운데: 또렷하고 선명한 제목 */}
+        <Text
+          style={[
+            styles.title,
+            !isExpanded && styles.titleCollapsed,
+            largeText && styles.titleLarge,
+            isDark && styles.textDark,
+            keepAllStyle
+          ]}
+          numberOfLines={2}
+        >
+          {post.app_title}
+        </Text>
 
-      {isExpanded ? (
-        <>
-          <View style={[styles.summaryList, largeText && styles.summaryListLarge]}>
-            {summaryRows.map((row, idx) => (
-              <View key={`${row.label ?? 'line'}-${idx}`} style={styles.summaryRow}>
-                {row.label ? (
+        {/* 펼침 상태일 때만 깔끔한 요약 박스 표시 */}
+        {isExpanded ? (
+          <View style={[styles.summaryCardBox, isDark && styles.summaryCardBoxDark]}>
+            <View style={[styles.summaryList, largeText && styles.summaryListLarge]}>
+              {summaryRows.map((row, idx) => (
+                <View key={`${row.label ?? 'line'}-${idx}`} style={styles.summaryRow}>
+                  {row.label ? (
+                    <Text
+                      style={[
+                        styles.summaryLabel,
+                        largeText && styles.summaryLabelLarge,
+                        isDark && styles.summaryLabelDark
+                      ]}
+                    >
+                      {row.label}
+                    </Text>
+                  ) : null}
                   <Text
                     style={[
-                      styles.summaryLabel,
-                      largeText && styles.summaryLabelLarge,
-                      isDark && styles.summaryLabelDark
+                      styles.summaryValue,
+                      largeText && styles.summaryLarge,
+                      isDark && styles.textMutedDark,
+                      keepAllStyle
                     ]}
                   >
-                    {row.label}
+                    {row.value}
                   </Text>
-                ) : null}
-                <Text
-                  style={[
-                    styles.summaryValue,
-                    largeText && styles.summaryLarge,
-                    isDark && styles.textMutedDark,
-                    keepAllStyle
-                  ]}
-                >
-                  {row.value}
-                </Text>
-              </View>
-            ))}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* 하단: 왼쪽 시계/카테고리 정보 · 오른쪽 알약형 상태 배지 (펼침 시 자세히 보기 버튼) */}
+        <View style={[styles.bottomMetaRow, isExpanded && styles.bottomMetaRowExpanded]}>
+          <View style={styles.bottomLeftMeta}>
+            <Text style={[styles.timeDotText, isDark && styles.timeDotTextDark]}>●</Text>
+            <Text style={[styles.bottomMetaText, isDark && styles.textMutedDark]} numberOfLines={1}>
+              {post.deadline_date ? `${post.deadline_date} 마감` : '상시'} · {primaryCategoryLabel}
+            </Text>
           </View>
 
-          <View style={[styles.footerRow, isDark && styles.footerRowDark]}>
-            <Text style={[styles.orgText, isDark && styles.textMutedDark]}>{post.org_name}</Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={(e) => {
-                e.stopPropagation?.();
-                (onOpenDetail ?? onPress)();
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              style={[styles.detailBtn, isDark && styles.detailBtnDark]}
-              accessibilityLabel="상세 화면으로 이동"
+          <View style={styles.bottomRightMeta}>
+            <View
+              style={[
+                styles.statusPill,
+                isDark && styles.statusPillDark,
+                dday?.isUrgent && styles.statusPillUrgent,
+                dday?.isExpired && styles.statusPillExpired,
+                !dday && styles.statusPillAlways,
+                !dday && isDark && styles.statusPillAlwaysDark
+              ]}
             >
-              <Text style={[styles.moreText, isDark && styles.moreTextDark]}>자세히 보기 →</Text>
-            </TouchableOpacity>
+              <Text
+                style={[
+                  styles.statusPillText,
+                  isDark && styles.statusPillTextDark,
+                  dday?.isUrgent && styles.statusPillUrgentText,
+                  dday?.isExpired && styles.statusPillExpiredText,
+                  !dday && styles.statusPillAlwaysText,
+                  !dday && isDark && styles.statusPillAlwaysTextDark
+                ]}
+              >
+                {statusLabel}
+              </Text>
+            </View>
+
+            {isExpanded ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  (onOpenDetail ?? onPress)();
+                }}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                style={[styles.detailBtn, isDark && styles.detailBtnDark]}
+                accessibilityLabel="상세 화면으로 이동"
+              >
+                <Text style={[styles.moreText, isDark && styles.moreTextDark]}>자세히 보기</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
-        </>
-      ) : null}
+        </View>
       </TouchableOpacity>
 
       {isMenuOpen ? (
@@ -213,17 +232,11 @@ export function WelfareCard({
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => onToggleFavorite?.()}
-            style={[styles.dropdownItem, isDark && styles.dropdownItemBorderDark]}
-          >
-            <Text style={[styles.dropdownItemText, isFavorite && styles.dropdownFavActiveText, isDark && styles.textDark]}>
-              {isFavorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => onDelete?.()}
             style={[styles.dropdownItem, styles.dropdownItemLast]}
           >
-            <Text style={styles.dropdownDeleteText}>삭제하기</Text>
+            <Text style={[styles.dropdownItemText, isFavorite && styles.dropdownFavActiveText, isDark && styles.textDark]}>
+              {isFavorite ? '즐겨찾기 해제' : '즐겨찾기'}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -241,88 +254,65 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#edf0f5',
-    borderRadius: 18,
-    padding: 20,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
     marginBottom: 14,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.055,
+    shadowRadius: 16,
+    elevation: 3
   },
   cardDark: {
-    backgroundColor: '#1e222a',
-    borderColor: '#2e3542'
+    backgroundColor: '#1c212b',
+    shadowOpacity: 0.25
   },
   cardCollapsed: {
-    borderRadius: 16,
-    padding: 18
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 17
   },
   textDark: {
-    color: '#f1f3f4'
+    color: '#f8fafc'
   },
   textMutedDark: {
-    color: '#9aa0a6'
+    color: '#94a3b8'
   },
-  badgeRow: {
+  topMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10
-  },
-  badgeRowCollapsed: {
+    justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 8
   },
-  regionBadge: {
-    backgroundColor: '#e8f0fe',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 8
+  topMetaRowCollapsed: {
+    marginBottom: 6
   },
-  regionBadgeText: {
-    color: '#1a73e8',
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  categoryPill: {
-    backgroundColor: '#f2f4f6',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 8
-  },
-  categoryText: {
-    color: '#4e5968',
-    fontSize: 12,
-    fontWeight: '600'
+  subtitleText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#64748b'
   },
   rightActionWrap: {
-    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
   },
   favBadge: {
-    backgroundColor: '#fef7e0',
+    backgroundColor: '#fef3c7',
     paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6
+    paddingVertical: 2.5,
+    borderRadius: 7
   },
   favBadgeDark: {
     backgroundColor: '#3a3017'
   },
   favBadgeText: {
-    color: '#e37400',
-    fontSize: 12,
+    color: '#d97706',
+    fontSize: 11.5,
     fontWeight: '700'
-  },
-  ddayBadge: {
-    backgroundColor: '#f1f3f4',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
   },
   moreMenuBtn: {
     width: 26,
@@ -337,36 +327,37 @@ const styles = StyleSheet.create({
   moreMenuDots: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#5f6368',
+    color: '#94a3b8',
     lineHeight: 20
-  },
-  ddayUrgent: {
-    backgroundColor: '#fce8e6'
-  },
-  ddayText: {
-    color: '#5f6368',
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  ddayUrgentText: {
-    color: '#c5221f'
   },
   title: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#191f28',
-    lineHeight: 25,
+    color: '#111827',
+    lineHeight: 24,
+    letterSpacing: -0.2,
     marginBottom: 12
   },
   titleCollapsed: {
-    fontSize: 16,
-    color: '#191f28',
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: '#111827',
     lineHeight: 23,
-    marginBottom: 0
+    marginBottom: 11
   },
   titleLarge: {
     fontSize: 20,
-    lineHeight: 29
+    lineHeight: 28
+  },
+  summaryCardBox: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12
+  },
+  summaryCardBoxDark: {
+    backgroundColor: '#252b38'
   },
   summaryList: {
     gap: 7
@@ -383,92 +374,144 @@ const styles = StyleSheet.create({
     minWidth: 52,
     fontSize: 13,
     fontWeight: '700',
-    color: '#1f2937',
-    lineHeight: 21
+    color: '#334155',
+    lineHeight: 20
   },
   summaryLabelLarge: {
     minWidth: 58,
     fontSize: 15,
-    lineHeight: 24
+    lineHeight: 23
   },
   summaryLabelDark: {
-    color: '#e5e7eb'
+    color: '#e2e8f0'
   },
   summaryValue: {
     flex: 1,
-    fontSize: 14,
-    color: '#3c4043',
-    lineHeight: 21
+    fontSize: 13.5,
+    color: '#475569',
+    lineHeight: 20
   },
   summaryLarge: {
-    fontSize: 16,
-    lineHeight: 24
+    fontSize: 15.5,
+    lineHeight: 23
   },
-  footerRow: {
+  bottomMetaRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 11,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f3f4'
+    justifyContent: 'space-between',
+    gap: 10
   },
-  footerRowDark: {
-    borderTopColor: '#2d3340'
+  bottomMetaRowExpanded: {
+    marginTop: 2
   },
-  orgText: {
+  bottomLeftMeta: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  timeDotText: {
+    fontSize: 8,
+    color: '#3b82f6'
+  },
+  timeDotTextDark: {
+    color: '#60a5fa'
+  },
+  bottomMetaText: {
+    flex: 1,
     fontSize: 12,
-    color: '#5f6368'
+    fontWeight: '600',
+    color: '#64748b'
+  },
+  bottomRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  statusPill: {
+    backgroundColor: '#e0edff',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999
+  },
+  statusPillDark: {
+    backgroundColor: '#1e3a5f'
+  },
+  statusPillUrgent: {
+    backgroundColor: '#fee2e2'
+  },
+  statusPillExpired: {
+    backgroundColor: '#f1f5f9'
+  },
+  statusPillAlways: {
+    backgroundColor: '#eef2ff'
+  },
+  statusPillAlwaysDark: {
+    backgroundColor: '#252d47'
+  },
+  statusPillText: {
+    color: '#2563eb',
+    fontSize: 11.5,
+    fontWeight: '700'
+  },
+  statusPillTextDark: {
+    color: '#93c5fd'
+  },
+  statusPillUrgentText: {
+    color: '#dc2626'
+  },
+  statusPillExpiredText: {
+    color: '#64748b'
+  },
+  statusPillAlwaysText: {
+    color: '#4f46e5'
+  },
+  statusPillAlwaysTextDark: {
+    color: '#a5b4fc'
   },
   detailBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#e8f0fe',
-    borderWidth: 1,
-    borderColor: '#c2d7fa'
+    paddingHorizontal: 11,
+    paddingVertical: 4.5,
+    borderRadius: 999,
+    backgroundColor: '#2563eb'
   },
   detailBtnDark: {
-    backgroundColor: '#1f324d',
-    borderColor: '#365885'
+    backgroundColor: '#3b82f6'
   },
   moreText: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#1a73e8'
+    color: '#ffffff'
   },
   moreTextDark: {
-    color: '#8ab4f8'
+    color: '#ffffff'
   },
   dropdownMenu: {
     position: 'absolute',
-    top: 44,
-    right: 14,
-    width: 136,
+    top: 46,
+    right: 16,
+    width: 140,
     backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#dadce0',
-    borderRadius: 12,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
+    borderRadius: 14,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.14,
-    shadowRadius: 14,
-    elevation: 8,
+    shadowRadius: 18,
+    elevation: 10,
     zIndex: 60,
     overflow: 'hidden'
   },
   dropdownMenuDark: {
-    backgroundColor: '#252a34',
-    borderColor: '#3a4150'
+    backgroundColor: '#252b38'
   },
   dropdownItem: {
     paddingVertical: 11,
     paddingHorizontal: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f3f4'
+    borderBottomColor: '#f1f5f9'
   },
   dropdownItemBorderDark: {
-    borderBottomColor: '#333a47'
+    borderBottomColor: '#333b4d'
   },
   dropdownItemLast: {
     borderBottomWidth: 0
@@ -476,14 +519,14 @@ const styles = StyleSheet.create({
   dropdownItemText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#202124'
+    color: '#1e293b'
   },
   dropdownFavActiveText: {
-    color: '#b06000'
+    color: '#d97706'
   },
   dropdownDeleteText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#c5221f'
+    color: '#dc2626'
   }
 });

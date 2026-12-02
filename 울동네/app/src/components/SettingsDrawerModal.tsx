@@ -172,7 +172,7 @@ export function SettingsDrawerModal({
               { width: DRAWER_WIDTH, transform: [{ translateX: slideAnim }] }
             ]}
           >
-            <View style={[styles.drawerHeader, isDark && styles.borderDark]}>
+            <View style={[styles.drawerHeader, isDark && styles.drawerHeaderDark]}>
               <Text style={[styles.drawerTitle, isDark && styles.textDark]}>앱 설정</Text>
               <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
                 <Text style={[styles.closeBtnText, isDark && styles.textMutedDark]}>닫기</Text>
@@ -554,7 +554,7 @@ export function SettingsDrawerModal({
                             (prefs.notificationsEnabled ?? true) && styles.chipTextActive
                           ]}
                         >
-                          {(prefs.notificationsEnabled ?? true) ? '🔔 새 소식 알림 켜짐' : '🔕 새 소식 알림 꺼짐'}
+                          {(prefs.notificationsEnabled ?? true) ? '새 소식 알림 켜짐' : '새 소식 알림 꺼짐'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -661,10 +661,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#dadce0'
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    backgroundColor: '#eaeef5'
+  },
+  drawerHeaderDark: {
+    backgroundColor: '#1c212b'
   },
   borderDark: {
     borderColor: '#2d323e'
@@ -684,19 +686,18 @@ const styles = StyleSheet.create({
     color: '#5f6368'
   },
   drawerBody: {
+    flexGrow: 1,
     padding: 18,
-    paddingBottom: 36
+    paddingBottom: 24
   },
   accordionGroup: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#e8eaed',
-    paddingVertical: 6
+    paddingVertical: 10
   },
   accordionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10
+    paddingVertical: 13
   },
   accordionRight: {
     flexDirection: 'row',
@@ -789,10 +790,10 @@ const styles = StyleSheet.create({
     marginTop: 10
   },
   legalSection: {
-    marginTop: 26,
-    paddingTop: 16,
+    marginTop: 'auto',
+    paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: '#dadce0'
+    borderTopColor: '#e2e8f0'
   },
   legalTitle: {
     fontSize: 12,
