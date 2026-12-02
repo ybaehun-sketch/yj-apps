@@ -43,7 +43,7 @@ export const MOCK_APPS: StudioAppEntity[] = [
   {
     id: "ul_dongne",
     key: "uldongne",
-    name: "우리동네",
+    name: "울동네",
     category: "웹 매거진 · 애드센스",
     revenueGroup: "ad_traffic",
     platformType: "web",
@@ -60,11 +60,11 @@ export const MOCK_APPS: StudioAppEntity[] = [
   {
     id: "ul_dongne_app",
     key: "uldongne_app",
-    name: "우리동네",
+    name: "울동네",
     category: "스토어 앱 · 애드몹",
     revenueGroup: "ad_traffic",
     platformType: "app",
-    status: "pre_launch",
+    status: "normal",
     yesterdayRevenue: 0,
     dau: 0,
     aiCost: 0,
@@ -72,7 +72,7 @@ export const MOCK_APPS: StudioAppEntity[] = [
     errorCount: 0,
     maintenanceMode: false,
     noticeBanner: "",
-    minVersion: "1.0.2",
+    minVersion: "1.0.5",
   },
   {
     id: "running_crew",

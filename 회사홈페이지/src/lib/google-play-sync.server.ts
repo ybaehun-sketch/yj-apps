@@ -32,6 +32,7 @@ export interface GooglePlaySyncResult {
 const LAUNCHED_PLAY_APPS = [
   { appId: "talk_secretary", appName: "톡비서", packageName: "app.yjstudio.tokbiseo" },
   { appId: "odap_conquer", appName: "오답정복", packageName: "app.yjstudio.wrongnote" },
+  { appId: "ul_dongne_app", appName: "울동네", packageName: "app.yjstudio.uldongne" },
 ] as const;
 
 let lastSyncMeta: { syncedAt: string | null; summary: string | null } = {

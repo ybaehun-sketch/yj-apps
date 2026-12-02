@@ -47,7 +47,7 @@ export function ExternalIntegrationsCard() {
                 </span>
                 <div>
                   <div className="text-xs font-bold text-slate-900">클라우드플레어 웹 방문자 (최근 2일)</div>
-                  <div className="text-[11px] text-slate-400">웹 3형제 · 우리동네 웹 · 회사홈페이지</div>
+                  <div className="text-[11px] text-slate-400">웹 3형제 · 울동네 웹 · 회사홈페이지</div>
                 </div>
               </div>
               {data?.cloudflare.connected ? (

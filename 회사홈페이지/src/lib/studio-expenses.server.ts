@@ -88,7 +88,7 @@ const DEFAULT_EXPENSE_ITEMS: StudioExpenseItem[] = [
   {
     id: "domain_wooldongne",
     category: "domain",
-    name: "wooldongne.com (우리동네)",
+    name: "wooldongne.com (울동네)",
     amountKrw: 15640,
     billingCycle: "yearly",
     renewalDate: "2027-11-26",

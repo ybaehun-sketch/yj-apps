@@ -35,6 +35,8 @@ const APP_ID_ALIASES: Record<string, string> = {
   odap_conquer: "odap_conquer",
   uldongne: "ul_dongne",
   ul_dongne: "ul_dongne",
+  uldongne_app: "ul_dongne_app",
+  ul_dongne_app: "ul_dongne_app",
   running: "running_crew",
   running_crew: "running_crew",
   teacuptarot: "teacup_tarot",

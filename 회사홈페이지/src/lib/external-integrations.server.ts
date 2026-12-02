@@ -66,7 +66,7 @@ const STUDIO_CF_ZONES = [
   { id: "ac9e1bcf75a4e7169c496ecc082b0494", domain: "teacuptarot.com", label: "찻잔타로" },
   { id: "a2ea1511bc3966f1eea6eff2917a8d5d", domain: "dreamsoban.app", label: "꿈소반" },
   { id: "82391a9f4586fb70509c8916f8c5f5de", domain: "bambooforest.app", label: "대나무속풀이" },
-  { id: "a3c9548b4e25f0101c8a07e9978a9156", domain: "wooldongne.com", label: "우리동네 웹" },
+  { id: "a3c9548b4e25f0101c8a07e9978a9156", domain: "wooldongne.com", label: "울동네 웹" },
   { id: "ac8a4e839aefd7822865e5a59cb68b46", domain: "yjstudio.app", label: "회사홈페이지" },
 ] as const;
 
@@ -351,7 +351,7 @@ const SITE_LABEL_MAP: Array<{ match: string; label: string }> = [
   { match: "teacuptarot.com", label: "찻잔타로" },
   { match: "dreamsoban.app", label: "꿈소반" },
   { match: "bambooforest.app", label: "대나무속풀이" },
-  { match: "wooldongne.com", label: "우리동네 웹" },
+  { match: "wooldongne.com", label: "울동네 웹" },
   { match: "yjstudio.app", label: "회사홈페이지" },
 ];
 
