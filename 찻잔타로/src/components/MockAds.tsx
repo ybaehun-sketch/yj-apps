@@ -98,9 +98,8 @@ export function RewardedAdDialog({
       <DialogContent className="max-w-sm border-none bg-cocoa p-6 text-cocoa-foreground">
         <DialogTitle className="sr-only">{t("adSr")}</DialogTitle>
         <div className="my-4 flex aspect-[4/3] flex-col items-center justify-center rounded-2xl bg-card text-card-foreground">
-          <span className="animate-steam text-6xl">🍵</span>
-          <p className="mt-4 font-serif text-xl font-bold">{t("adBrewTitle")}</p>
-          <p className="mt-1 px-6 text-center text-sm text-muted-foreground">
+          <p className="font-serif text-xl font-bold">{t("adBrewTitle")}</p>
+          <p className="mt-2 px-6 text-center text-sm text-muted-foreground">
             {nativeAdActive ? t("adWaitNative") : t("adWaitWeb")}
           </p>
         </div>

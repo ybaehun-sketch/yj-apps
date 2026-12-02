@@ -39,7 +39,7 @@ export function AccountMenu({ user }: { user: User }) {
       Object.keys(localStorage)
         .filter((k) => k.includes(user.id))
         .forEach((k) => localStorage.removeItem(k));
-      toast("탈퇴가 완료되었어요. 그동안 찻잔 타로와 함께해 주셔서 고마워요 🍵");
+      toast("탈퇴가 완료되었어요. 그동안 찻잔 타로와 함께해 주셔서 고마워요.");
       setTimeout(() => (window.location.href = "/"), 800);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "탈퇴하지 못했어요.");
@@ -59,11 +59,11 @@ export function AccountMenu({ user }: { user: User }) {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link to="/readings">🍵 나의 상담</Link>
+            <Link to="/readings">나의 상담</Link>
           </DropdownMenuItem>
           {isAdminEmail(user.email) && (
             <DropdownMenuItem asChild>
-              <Link to="/admin">👑 운영자</Link>
+              <Link to="/admin">운영자</Link>
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
@@ -72,7 +72,7 @@ export function AccountMenu({ user }: { user: User }) {
               window.location.href = "/";
             }}
           >
-            🚪 로그아웃
+            로그아웃
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setConfirm(true)} className="text-destructive focus:text-destructive">

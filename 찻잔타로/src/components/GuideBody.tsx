@@ -5,7 +5,17 @@ function inline(t: string) {
   );
 }
 
-export function GuideBody({ body }: { body: string }) {
+function splitSentences(line: string): string[] {
+  // 한국어·영어·일본어·중국어 문장 끝(. ! ? 。 ！ ？)에서 줄을 나누되,
+  // 숫자 목록(1. ), 소수점(3.5), 인용구 뒤 쉼표/연결어("..." 하면서요)는 끊지 않아요.
+  return line
+    .replace(/([.!?]["'”’)]?)\s+(?![,"'”’]|(?:하면서|하고|라며|이라고|라고)\b)(?<!^\s*\d+\.[ \t]*)/g, "$1\n")
+    .replace(/([。！？]["'”’）」』】]?)\s*(?!$|[,"'”’）」』】])/g, "$1\n")
+    .split("\n")
+    .filter(Boolean);
+}
+
+export function GuideBody({ body, sentenceBreaks = true }: { body: string; sentenceBreaks?: boolean }) {
   // 소제목(#, ##, ###) 줄은 빈 줄이 없어도 앞뒤를 끊어 단독 블록으로 만들어요.
   const blocks = body
     .replace(/\r/g, "")
@@ -16,6 +26,7 @@ export function GuideBody({ body }: { body: string }) {
   return (
     <div className="space-y-5 text-[17px] leading-[1.8] text-muted-foreground">
       {blocks.map((b, i) => {
+        if (/^-{3,}$/.test(b)) return <hr key={i} className="my-6 border-border/60" />;
         const lines = b.split("\n");
         const img = b.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
         if (img && /^(https:\/\/|\/api\/public\/guide-image\/)/.test(img[2] ?? ""))
@@ -34,7 +45,8 @@ export function GuideBody({ body }: { body: string }) {
             ? <h2 key={i} className={`${cls} pt-4 text-[23px]`}>{h[2]}</h2>
             : <h3 key={i} className={`${cls} pt-2 text-[20px]`}>{h[2]}</h3>;
         }
-        return <p key={i}>{lines.map((l, j) => <span key={j}>{j > 0 && <br />}{inline(l)}</span>)}</p>;
+        const displayLines = sentenceBreaks ? lines.flatMap(splitSentences) : lines;
+        return <p key={i}>{displayLines.map((l, j) => <span key={j}>{j > 0 && <br />}{inline(l)}</span>)}</p>;
       })}
     </div>
   );

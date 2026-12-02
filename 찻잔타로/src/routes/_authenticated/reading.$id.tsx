@@ -170,7 +170,7 @@ function Chat({ id }: { id: string }) {
         return;
       }
       refreshLimits();
-      toast.success(`찻잎 1개를 우려 대화 ${LEAF_TURNS}번이 이어져요 🌿`, { duration: 2500 });
+      toast.success(`찻잎 1개를 우려 대화 ${LEAF_TURNS}번이 이어져요.`, { duration: 2500 });
     }
     setText("");
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: "user", content: t2 }]);
@@ -474,14 +474,14 @@ const TYPING: Record<string, string> = {
 // 스토어 출시 후 이 주소만 앱 다운로드 링크로 바꾸면 됩니다.
 const APP_URL = "https://teacuptarot.com";
 const SNS = [
-  { name: "카카오톡", icon: "💬" },
-  { name: "인스타그램", icon: "📸" },
+  { name: "카카오톡", icon: "카" },
+  { name: "인스타그램", icon: "인" },
   { name: "X", icon: "𝕏" },
   { name: "페이스북", icon: "f" },
-  { name: "밴드", icon: "🅑" },
-  { name: "문자", icon: "✉️" },
+  { name: "밴드", icon: "B" },
+  { name: "문자", icon: "문" },
 ];
-const SEAL: Record<string, string> = { sister: "☕", fact: "✔", witch: "☾" };
+const SEAL: Record<string, string> = { sister: "茶", fact: "✔", witch: "☾" };
 
 function PrescriptionDialog({
   open,
@@ -551,7 +551,7 @@ function PrescriptionDialog({
       toast.success(t("rxSaved"));
       return;
     }
-    const shareText = `${t("rxTitle")} 🍵\n“${line}”\n👉 ${APP_URL}`;
+    const shareText = `${t("rxTitle")}\n“${line}”\n${APP_URL}`;
     try {
       if (navigator.canShare?.({ files: [img.file] })) {
         await navigator.share({ files: [img.file], title: t("rxTitle"), text: shareText });
@@ -582,7 +582,7 @@ function PrescriptionDialog({
 
   async function openSns(name: string) {
     const u = encodeURIComponent(APP_URL);
-    const enc = encodeURIComponent(`${t("rxTitle")} 🍵 “${line}”`);
+    const enc = encodeURIComponent(`${t("rxTitle")} “${line}”`);
     const urls: Record<string, string> = {
       X: `https://twitter.com/intent/tweet?text=${enc}&url=${u}`,
       페이스북: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
@@ -643,8 +643,8 @@ function PrescriptionDialog({
           <div className="relative flex w-full items-end justify-between gap-2 px-3 pb-5">
             <div className="text-left">
               <p className="text-[9px] tracking-widest text-primary">{t("rxReaderLabel")}</p>
-              <p className="font-serif text-xs">{personaEmoji} {personaName}</p>
-              <p className="mt-2 text-[9px] tracking-[0.3em] text-primary">🍵 {t("brandTitle")}</p>
+              <p className="font-serif text-xs">{personaName}</p>
+              <p className="mt-2 text-[9px] tracking-[0.3em] text-primary">{t("brandTitle")}</p>
             </div>
             <div className="flex flex-col items-center gap-1">
               <div className="rounded-md bg-card p-1">
@@ -677,7 +677,7 @@ function PrescriptionDialog({
               onClick={() => void openSns(s.name)}
               className="flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] text-foreground hover:bg-muted"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-muted text-lg">{s.icon}</span>
+              <span className="flex size-9 items-center justify-center rounded-full bg-muted text-sm font-semibold">{s.icon}</span>
               {s.name}
             </button>
           ))}

@@ -12,7 +12,7 @@ export function SiteNav() {
   const { t, lang } = useI18n();
   return (
     <nav className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-      <Link to="/" className="font-serif text-lg font-bold">🍵 {t("brandTitle")}</Link>
+      <Link to="/" className="font-serif text-lg font-bold">{t("brandTitle")}</Link>
       <div className="flex gap-4 text-sm text-muted-foreground">
         <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "text-foreground font-semibold" }}>{t("home")}</Link>
         <Link to={guideListPathForLang(lang)} activeProps={{ className: "text-foreground font-semibold" }}>{t("navGuide")}</Link>

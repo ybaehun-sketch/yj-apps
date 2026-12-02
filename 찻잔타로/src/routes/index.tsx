@@ -14,6 +14,7 @@ import { listGuides } from "@/lib/guides.functions";
 import { LatestGuides } from "@/components/HomeExtras";
 import { AD_ONLY_MODE } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const guidesQ = queryOptions({ queryKey: ["guides"], queryFn: () => listGuides() });
 
@@ -91,33 +92,62 @@ function DailyTarot() {
   return (
     <section className="rounded-3xl border bg-card/80 p-6 shadow-warm sm:p-8">
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-        <button
-          onClick={draw}
-          disabled={!hydrated || flipped}
-          aria-label={t("dailyAriaLabel")}
-          className="w-32 shrink-0 transition-transform enabled:hover:-translate-y-1 sm:w-36"
-        >
-          <FlipCard card={card ?? dailyCardFor("x", "x")} flipped={flipped && !!card} />
-        </button>
-        <div className="text-center sm:text-left">
+        <div className="relative flex w-32 shrink-0 flex-col items-center sm:w-36">
+          {!flipped && (
+            <div
+              aria-hidden="true"
+              className="animate-card-aura pointer-events-none absolute -inset-2 rounded-2xl bg-[radial-gradient(circle,oklch(0.78_0.12_78/0.35)_0%,transparent_70%)] blur-md"
+            />
+          )}
+          <button
+            onClick={draw}
+            disabled={!hydrated || flipped}
+            aria-label={t("dailyAriaLabel")}
+            className="group relative w-full cursor-pointer transition-transform duration-300 enabled:hover:-translate-y-2 enabled:hover:scale-[1.03] disabled:cursor-default"
+          >
+            <div className={cn("relative", !flipped && "animate-card-float")}>
+              <FlipCard
+                card={card ?? dailyCardFor("x", "x")}
+                flipped={flipped && !!card}
+                className={cn(!flipped && "rounded-xl transition-shadow duration-300 group-hover:shadow-[0_0_0_2px_var(--gold),0_14px_30px_-8px_color-mix(in_oklab,var(--gold)_65%,transparent)]")}
+              />
+              {!flipped && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+                >
+                  <div className="animate-card-invite-sheen absolute inset-y-0 w-1/2" />
+                </div>
+              )}
+            </div>
+          </button>
+          {!flipped && (
+            <div
+              aria-hidden="true"
+              className="animate-card-float-shadow mt-2.5 h-3 w-24 rounded-full bg-[radial-gradient(ellipse_at_center,oklch(0.35_0.06_45/0.55)_0%,transparent_72%)] blur-[2px] sm:w-28"
+            />
+          )}
+        </div>
+        <div className="min-w-0 flex-1 text-center sm:text-left">
           <p className="text-xs tracking-widest text-primary">{t("dailyBadge")}</p>
           <h2 className="mt-1 font-serif text-2xl font-bold">{t("dailyTitle")}</h2>
           {flipped && card ? (
             (() => {
               const ct = cardText(card, lang);
+              const formattedMessage = ct.message.replace(/([.!?。！？])\s*/g, "$1\n").trim();
               return (
-                <>
-                  <p className="mt-3 font-serif text-lg text-foreground">
-                    {card.symbol} {ct.label}{" "}
-                    <span className="text-sm text-muted-foreground">· {ct.keywords}</span>
-                  </p>
-                  <p className="mt-2 leading-relaxed text-muted-foreground">{ct.message}</p>
-                  <p className="mt-3 text-xs text-muted-foreground">{t("dailyNextNotice")}</p>
-                </>
+                <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
+                  <div>
+                    <p className="font-serif text-lg font-semibold text-foreground">{ct.label}</p>
+                    <p className="mt-1 text-sm text-primary/80">{ct.keywords}</p>
+                  </div>
+                  <p className="whitespace-pre-line leading-7 text-foreground/85">{formattedMessage}</p>
+                  <p className="pt-1 text-xs text-muted-foreground/80">{t("dailyNextNotice")}</p>
+                </div>
               );
             })()
           ) : (
-            <p className="mt-3 leading-relaxed text-muted-foreground">
+            <p className="mt-4 leading-7 text-muted-foreground">
               {t("dailyDesc")}
             </p>
           )}
@@ -228,7 +258,7 @@ function Index() {
         </section>
       ) : (
         <section className="mt-10 rounded-3xl border border-border bg-card p-6 shadow-warm">
-          <h2 className="font-serif text-xl font-bold">🍵 이용 요금 안내</h2>
+          <h2 className="font-serif text-xl font-bold">이용 요금 안내</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             매일 1장 행운 카드와 상담마다 2번의 대화는 무료예요. 더 깊이 이야기하고 싶을 때만 결제해요.
           </p>
@@ -236,7 +266,7 @@ function Index() {
             {PRODUCTS.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div>
-                  <p className="font-semibold">{p.kind === "sub" ? `👑 ${p.name}` : `🌿 ${p.name}`}</p>
+                  <p className="font-semibold">{p.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {p.kind === "sub" ? "30일 이용권 · 매일 찻잎 1개 충전 · 자동 결제 없음" : p.desc}
                   </p>

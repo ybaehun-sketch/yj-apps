@@ -97,7 +97,7 @@ function Readings() {
         </Button>
       </div>
       {data.length === 0 ? (
-        <p className="mt-10 text-center text-muted-foreground">아직 상담 기록이 없어요. 첫 고민을 들려주세요 🍵</p>
+        <p className="mt-10 text-center text-muted-foreground">아직 상담 기록이 없어요. 첫 고민을 들려주세요.</p>
       ) : (
         <ul className="mt-6 space-y-3">
           {data.map((r) => {
@@ -113,7 +113,7 @@ function Readings() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-serif font-bold">{r.title}</p>
                     <p className="truncate text-sm text-muted-foreground">
-                      {r.prescription ? `💊 ${r.prescription}` : `${p.name}와의 상담`}
+                      {r.prescription ? r.prescription : `${p.name}와의 상담`}
                     </p>
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">

@@ -11,8 +11,8 @@ const AD_TURNS = 2;
 const TURN_LIMIT_MSG = !ADSENSE_APPROVED
   ? "오늘 무료 한도를 모두 사용했습니다."
   : AD_ONLY_MODE
-    ? "이번 상담의 무료 대화를 모두 썼어요. 짧은 광고를 보고 대화를 이어가 주세요 🍵"
-    : "이번 상담의 무료 대화를 모두 썼어요. 찻잎이나 광고로 대화를 이어가 주세요 🍵";
+    ? "이번 상담의 무료 대화를 모두 썼어요. 짧은 광고를 보고 대화를 이어가 주세요."
+    : "이번 상담의 무료 대화를 모두 썼어요. 찻잎이나 광고로 대화를 이어가 주세요.";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -900,13 +900,13 @@ export const startReading = createServerFn({ method: "POST" })
         // 오늘 무료 상담을 썼다면 광고 또는 찻잎 1개로만 새 상담을 연다.
         if (data.unlock === "leaf") {
           const { data: left, error } = await supabaseAdmin.rpc("spend_leaf_for", { _user_id: userId, _amount: 1 });
-          if (error || (left ?? -1) < 0) throw new Error("찻잎이 부족해요. 찻잎을 충전하거나 광고를 보고 열어주세요 🌿");
+          if (error || (left ?? -1) < 0) throw new Error("찻잎이 부족해요. 찻잎을 충전하거나 광고를 보고 열어주세요.");
           leafSpent = true;
           const { data: ev } = await supabaseAdmin.from("usage_events").insert({ user_id: userId, kind: "reading_leaf" }).select("id").single();
           paidEventId = ev?.id ?? null;
         } else if (data.unlock === "ad") {
           if ((await todayCount(supabaseAdmin, userId, "reading_ad")) >= DAILY_READING_ADS)
-            throw new Error("오늘 광고로 열 수 있는 상담을 모두 썼어요. 찻잎으로 열어주세요 🌿");
+            throw new Error("오늘 광고로 열 수 있는 상담을 모두 썼어요. 찻잎으로 열어주세요.");
           const { data: ev } = await supabaseAdmin.from("usage_events").insert({ user_id: userId, kind: "reading_ad" }).select("id").single();
           paidEventId = ev?.id ?? null;
         } else {

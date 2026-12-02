@@ -183,8 +183,8 @@ function Header() {
             ← <span className="hidden sm:inline">{backLabel}</span>
           </button>
         )}
-        <Link to="/" className="flex min-w-0 items-center gap-1 whitespace-nowrap font-serif text-[15px] font-bold text-foreground sm:gap-1.5 sm:text-lg">
-          <span className="shrink-0 text-lg sm:text-2xl">🍵</span> <span className="truncate">{t("brandTitle")}</span>
+        <Link to="/" className="flex min-w-0 items-center whitespace-nowrap font-serif text-[15px] font-bold text-foreground sm:text-lg">
+          <span className="truncate">{t("brandTitle")}</span>
         </Link>
       </div>
       <nav className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[14px] font-medium text-foreground/80 sm:gap-4 sm:text-[15px]">

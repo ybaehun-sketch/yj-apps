@@ -11,10 +11,10 @@ export type { Product };
 export const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
 const METHODS = [
-  { id: "kakao", label: "카카오페이", icon: "💛", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "KAKAOPAY" } } },
-  { id: "toss", label: "토스페이", icon: "💙", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "TOSSPAY" } } },
-  { id: "naver", label: "네이버페이", icon: "💚", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "NAVERPAY" } } },
-  { id: "card", label: "신용·체크카드", icon: "💳", pay: { payMethod: "CARD" } },
+  { id: "kakao", label: "카카오페이", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "KAKAOPAY" } } },
+  { id: "toss", label: "토스페이", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "TOSSPAY" } } },
+  { id: "naver", label: "네이버페이", pay: { payMethod: "EASY_PAY", easyPay: { easyPayProvider: "NAVERPAY" } } },
+  { id: "card", label: "신용·체크카드", pay: { payMethod: "CARD" } },
 ] as const;
 
 const PENDING_KEY = "teacup-pending-payment";
@@ -80,7 +80,7 @@ export function CheckoutDialog({
     setStep("paying");
     if (!real) {
       if (!isAdminEmail(user?.email)) {
-        setError("정식 결제는 오픈 준비 중이에요. 조금만 기다려 주세요 🍵");
+        setError("정식 결제는 오픈 준비 중이에요. 조금만 기다려 주세요.");
         setStep("pick");
         return;
       }
@@ -158,7 +158,7 @@ export function CheckoutDialog({
                   onClick={() => setMethod(m.id)}
                   className={`rounded-xl border p-3 text-sm ${method === m.id ? "border-primary bg-primary/10 font-bold" : "border-border"}`}
                 >
-                  {m.icon} {m.label}
+                  {m.label}
                 </button>
               ))}
             </div>
@@ -198,11 +198,10 @@ export function CheckoutDialog({
             </p>
           </>
         )}
-        {step === "paying" && <p className="py-10 text-center animate-pulse">결제 진행 중… ☕</p>}
+        {step === "paying" && <p className="py-10 text-center animate-pulse">결제 진행 중…</p>}
         {step === "done" && (
           <div className="py-6 text-center">
-            <p className="text-5xl">🍵</p>
-            <p className="mt-3 font-serif text-lg font-bold">결제가 완료됐어요</p>
+            <p className="font-serif text-lg font-bold">결제가 완료됐어요</p>
             <Button className="mt-4 w-full" onClick={onClose}>
               {doneLabel ?? "확인"}
             </Button>

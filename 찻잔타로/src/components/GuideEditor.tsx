@@ -92,14 +92,14 @@ export function GuideEditor() {
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <div className="space-y-3 rounded-xl border border-primary/30 bg-accent/40 p-4">
-        <h3 className="font-display text-lg">✨ AI 글 작성 도우미</h3>
+        <h3 className="font-display text-lg">AI 글 작성 도우미</h3>
         <div>
           <p className="mb-1 text-xs text-muted-foreground">글쓰기 지침 (자동 저장돼요 · 이미 올린 글 제목은 자동으로 피해요)</p>
           <Textarea rows={8} value={prompt} onChange={(e) => savePrompt(e.target.value)} />
           <button type="button" className="mt-1 text-xs underline text-muted-foreground" onClick={() => confirm("지침을 기본값으로 되돌릴까요?") && savePrompt(DEFAULT_PROMPT)}>기본 지침으로 되돌리기</button>
         </div>
         <Input placeholder="오늘의 주제 힌트 (비워두면 AI가 새 주제를 골라요)" value={topic} onChange={(e) => setTopic(e.target.value)} />
-        <Button className="w-full" variant="secondary" disabled={drafting} onClick={generate}>{drafting ? "초안 쓰는 중… (10~30초)" : "🪄 AI로 초안 채우기"}</Button>
+        <Button className="w-full" variant="secondary" disabled={drafting} onClick={generate}>{drafting ? "초안 쓰는 중… (10~30초)" : "AI로 초안 채우기"}</Button>
       </div>
       <h2 className="font-display text-xl">{f.id ? "글 고치기" : "새 이야기 쓰기"}</h2>
       <Input placeholder="제목 (예: 헤어진 연인 인스타를 자꾸 보게 될 때)" value={f.title} onChange={(e) => set("title", e.target.value)} />
@@ -111,7 +111,7 @@ export function GuideEditor() {
       <div>
         <div className="mb-2 flex items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
-            {uploading ? "사진 올리는 중…" : "📷 사진 넣기"}
+            {uploading ? "사진 올리는 중…" : "사진 넣기"}
           </Button>
           <span className="text-xs text-muted-foreground">커서가 있는 자리에 들어가요 · 5MB 이하</span>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onPickImage} />

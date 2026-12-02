@@ -220,8 +220,7 @@ function AuthPage() {
   return (
     <main className="mx-auto max-w-sm px-5 py-10">
       <div className="rounded-3xl border bg-card p-7 shadow-warm">
-        <p className="text-center text-4xl">🍵</p>
-        <p className="mt-2 text-center font-serif text-sm text-muted-foreground">찻잔 타로</p>
+        <p className="text-center font-serif text-sm text-muted-foreground">찻잔 타로</p>
         <h1 className="mt-1 text-center font-serif text-2xl font-bold">
           {mode === "in" ? "로그인" : "회원가입"}
         </h1>

@@ -96,7 +96,7 @@ function AdminPage() {
           <div>
             <p className="font-medium">{user.email}</p>
             <p className="text-xs text-muted-foreground">가입 {fmt(user.joinedAt)}</p>
-            <p className="mt-2 text-lg">🌿 찻잎 {user.leaves}개</p>
+            <p className="mt-2 text-lg">찻잎 {user.leaves}개</p>
             {user.premiumUntil && <p className="text-sm text-muted-foreground">멤버십 ~ {fmt(user.premiumUntil)}</p>}
           </div>
 

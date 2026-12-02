@@ -38,7 +38,7 @@ function MembershipPage() {
       window.history.replaceState(null, "", "/membership");
       resumePendingPayment(pid, q.get("code"))
         .then((r) => {
-          if (r) { setState(getMembership()); toast.success("결제가 완료됐어요 🍵"); }
+          if (r) { setState(getMembership()); toast.success("결제가 완료됐어요."); }
         })
         .catch((e) => toast.error(e instanceof Error ? e.message : "결제 확인에 실패했어요"));
     }
@@ -46,7 +46,7 @@ function MembershipPage() {
   }, []);
   function setBuying(p: Product | null) {
     if (p && !uid) {
-      toast("멤버십과 찻잎 충전은 로그인 후 이용할 수 있어요 🍵");
+      toast("멤버십과 찻잎 충전은 로그인 후 이용할 수 있어요.");
       navigate({ to: "/auth", search: { redirect: "/membership" } });
       return;
     }
@@ -57,15 +57,14 @@ function MembershipPage() {
     const next = real ? getMembership() : p.kind === "sub" ? { ...state, premium: true, leaves: state.leaves + SUB_BONUS_LEAVES } : { ...state, leaves: state.leaves + (p.leaves ?? 0) };
     setMembership(next);
     setState(next);
-    toast.success(p.kind === "sub" ? `티룸 멤버십이 시작됐어요 🍵 보너스 찻잎 ${SUB_BONUS_LEAVES}개를 드렸어요` : `찻잎 ${p.leaves}개가 충전됐어요 🌿`);
+    toast.success(p.kind === "sub" ? `티룸 멤버십이 시작됐어요. 보너스 찻잎 ${SUB_BONUS_LEAVES}개를 드렸어요` : `찻잎 ${p.leaves}개가 충전됐어요.`);
   }
 
   if (AD_ONLY_MODE) {
     return (
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-12 text-center">
         <div className="rounded-3xl border border-border bg-card p-8 shadow-warm">
-          <p className="text-4xl">🍵</p>
-          <h1 className="mt-3 font-serif text-2xl font-bold">지금은 모든 상담이 무료예요</h1>
+          <h1 className="font-serif text-2xl font-bold">지금은 모든 상담이 무료예요</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             별도 결제 없이 매일 무료 새 상담과 짧은 광고 보상으로 대화를 이어가실 수 있어요.
           </p>
@@ -84,13 +83,13 @@ function MembershipPage() {
         <h1 className="font-serif text-3xl font-bold">더 깊은 차 한 잔</h1>
         <p className="mt-2 text-muted-foreground">마음이 필요할 때, 원하는 만큼만.</p>
         <p className="mt-3 inline-block rounded-full bg-secondary px-4 py-1 text-sm">
-          {state.premium ? "👑 멤버십 이용 중" : "무료 이용 중"} · 보유 찻잎 🌿 {state.leaves}개
+          {state.premium ? "멤버십 이용 중" : "무료 이용 중"} · 보유 찻잎 {state.leaves}개
         </p>
       </div>
 
       <section className="rounded-3xl bg-cocoa p-6 text-cocoa-foreground shadow-warm sm:p-8">
         <p className="text-xs opacity-70">가장 인기</p>
-        <h2 className="font-serif text-2xl font-bold">👑 티룸 멤버십</h2>
+        <h2 className="font-serif text-2xl font-bold">티룸 멤버십</h2>
         <p className="mt-1 text-3xl font-bold">
           {won(SUB.price)}
           <span className="text-base font-normal opacity-70"> / 30일</span>
@@ -112,7 +111,7 @@ function MembershipPage() {
       </section>
 
       <section>
-        <h2 className="font-serif text-xl font-bold">🌿 찻잎 충전 (단건 복채)</h2>
+        <h2 className="font-serif text-xl font-bold">찻잎 충전 (단건 복채)</h2>
         <p className="text-sm text-muted-foreground">상담마다 2번은 무료, 찻잎 1개를 쓰면 그 상담에서 4번 더 대화할 수 있어요.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {PACKS.map((p) => (
