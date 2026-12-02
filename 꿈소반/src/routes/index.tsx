@@ -19,8 +19,8 @@ import { AdModal } from "@/components/dream/AdModal";
 import { EnergyGauge } from "@/components/dream/EnergyGauge";
 import { LottoScratch, formatLottoText, pickLottoForLang, type LottoPick } from "@/components/dream/LottoScratch";
 
-const TITLE = "꿈소반 — AI 심층 꿈풀이 · 무의식이 보낸 꿈의 암호 해독";
-const DESC = "회원가입 없이 100% 무료·익명. 전통 해몽과 현대 심리학으로 어젯밤 꿈을 풀고, 부적과 위트 있는 한 줄 처방까지.";
+const TITLE = "꿈소반 — 심층 꿈풀이 · 무의식이 보낸 꿈의 암호 해독";
+const DESC = "회원가입 없이 100% 무료·익명. 전통 해몽과 현대 심리학으로 어젯밤 꿈을 풀고, 재미로 받아보는 행운의 로또 번호까지.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
