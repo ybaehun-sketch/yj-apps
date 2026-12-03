@@ -1,10 +1,8 @@
 import Constants from 'expo-constants';
-import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,6 +14,7 @@ import {
 } from 'react-native';
 import { RECOMMENDED_KEYWORDS } from '../constants/keywords';
 import type { AppTheme, SortOrder, UserPreferences, WelfarePost } from '../types/welfare';
+import { openInAppBrowser } from '../utils/openBrowser';
 import { RegionDropdownSelector } from './RegionDropdownSelector';
 
 interface SettingsDrawerModalProps {
@@ -48,15 +47,7 @@ function getWebBaseUrl(): string {
 
 async function openOfficialPolicyUrl(path: '/terms' | '/privacy') {
   const url = `${getWebBaseUrl()}${path}`;
-  try {
-    await WebBrowser.openBrowserAsync(url);
-  } catch {
-    try {
-      await Linking.openURL(url);
-    } catch {
-      // 외부 브라우저 열기 실패 시 앱 크래시 방지
-    }
-  }
+  await openInAppBrowser(url);
 }
 
 const MAX_KEYWORDS = 3;

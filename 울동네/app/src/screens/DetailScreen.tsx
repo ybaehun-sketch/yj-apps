@@ -1,7 +1,5 @@
-import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import {
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -13,6 +11,7 @@ import { CATEGORY_PILL_COLORS, getDdayLabel, UNIFIED_CATEGORY_PILL_COLOR } from 
 import { findMatchedUserKeywords } from '../constants/keywords';
 import { openWithCooldownInterstitial } from '../services/adService';
 import type { WelfarePost } from '../types/welfare';
+import { openInAppBrowser } from '../utils/openBrowser';
 
 interface DetailScreenProps {
   post: WelfarePost;
@@ -90,31 +89,15 @@ export function DetailScreen({
 
   const [isOpeningSource, setIsOpeningSource] = useState(false);
 
-  async function openTargetUrl(rawUrl: string) {
-    const trimmed = (rawUrl || '').trim();
-    if (!trimmed) return;
-    const normalizedUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-
-    try {
-      await WebBrowser.openBrowserAsync(normalizedUrl);
-    } catch {
-      try {
-        await Linking.openURL(normalizedUrl);
-      } catch {
-        // 외부 브라우저 열기까지 모두 실패한 경우 앱 크래시 방지
-      }
-    }
-  }
-
   function handleOpenSource() {
     if (isOpeningSource || !post.source_url?.trim()) return;
     setIsOpeningSource(true);
     openWithCooldownInterstitial(() => {
-      void openTargetUrl(post.source_url).finally(() => {
+      void openInAppBrowser(post.source_url).finally(() => {
         setIsOpeningSource(false);
       });
     }).catch(() => {
-      void openTargetUrl(post.source_url).finally(() => {
+      void openInAppBrowser(post.source_url).finally(() => {
         setIsOpeningSource(false);
       });
     });

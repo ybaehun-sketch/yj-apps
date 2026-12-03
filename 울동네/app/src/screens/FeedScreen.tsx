@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   PanResponder,
   Platform,
   RefreshControl,
@@ -38,7 +39,7 @@ type FeedRow =
   | { type: 'post'; post: WelfarePost; isMatch: boolean; matchedKeywords: string[] }
   | { type: 'ad'; key: string };
 
-type FeedScope = 'local' | 'national' | 'all';
+type FeedScope = 'local' | 'national';
 
 const OpenMenuPostIdContext = createContext<string | null>(null);
 
@@ -59,7 +60,7 @@ export function FeedScreen({
   onRegisterBackHandler
 }: FeedScreenProps) {
   const [posts, setPosts] = useState<WelfarePost[]>([]);
-  const [feedScope, setFeedScope] = useState<FeedScope>('all');
+  const [feedScope, setFeedScope] = useState<FeedScope>('local');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
@@ -215,8 +216,7 @@ export function FeedScreen({
       })
       .filter((post) => {
         if (feedScope === 'local') return prefs.regionCode !== '00000' && post.region_code === prefs.regionCode;
-        if (feedScope === 'national') return post.region_code === '00000';
-        return true;
+        return post.region_code === '00000';
       })
       .map((post) => {
         const postTerms = [
@@ -232,13 +232,6 @@ export function FeedScreen({
       .filter((item) => (prefs.keywords.length > 0 ? item.isMatch : true));
 
     const sorted = [...withMatch].sort((a, b) => {
-      // 'all' 스코프일 때는 우리 동네 소식을 최상단에 우선 배치
-      if (feedScope === 'all') {
-        const aIsLocal = prefs.regionCode !== '00000' && a.post.region_code === prefs.regionCode;
-        const bIsLocal = prefs.regionCode !== '00000' && b.post.region_code === prefs.regionCode;
-        if (aIsLocal !== bIsLocal) return aIsLocal ? -1 : 1;
-      }
-
       if (prefs.sortOrder === 'deadline') {
         const da = a.post.deadline_date ? new Date(a.post.deadline_date).getTime() : Number.MAX_SAFE_INTEGER;
         const db = b.post.deadline_date ? new Date(b.post.deadline_date).getTime() : Number.MAX_SAFE_INTEGER;
@@ -276,16 +269,12 @@ export function FeedScreen({
       {/* 토스·당근 스타일 심플 모던 상단 바 */}
       <View style={[styles.topBar, isDark && styles.topBarDark]}>
         <View style={styles.brandWrap}>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.brandIcon}
+            resizeMode="cover"
+          />
           <Text style={[styles.appTitle, isDark && styles.textDark]}>울동네</Text>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setDrawerOpen(true)}
-            style={[styles.regionTag, isDark && styles.regionTagDark]}
-          >
-            <Text style={[styles.regionTagText, isDark && styles.regionTagTextDark]}>
-              {prefs.regionSigungu} ▾
-            </Text>
-          </TouchableOpacity>
         </View>
 
         <View style={styles.topActions}>
@@ -298,7 +287,7 @@ export function FeedScreen({
         </View>
       </View>
 
-      {/* 상단 3단 세그먼트 캡슐 알약 탭 ([우리 동네] / [전국 공통] / [전체]) */}
+      {/* 상단 2단 세그먼트 캡슐 알약 탭 ([선택 동네] / [전국 공통]) */}
       <View style={[styles.scopeHeaderWrap, isDark && styles.scopeHeaderWrapDark]}>
         <View style={[styles.scopeTabContainer, isDark && styles.scopeTabContainerDark]}>
           <TouchableOpacity
@@ -318,7 +307,7 @@ export function FeedScreen({
               ]}
               numberOfLines={1}
             >
-              내 동네
+              {prefs.regionSigungu}
             </Text>
           </TouchableOpacity>
 
@@ -342,27 +331,6 @@ export function FeedScreen({
               전국 공통
             </Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setFeedScope('all')}
-            style={[
-              styles.scopeTabBtn,
-              feedScope === 'all' && styles.scopeTabBtnActive,
-              isDark && feedScope === 'all' && styles.scopeTabBtnActiveDark
-            ]}
-          >
-            <Text
-              style={[
-                styles.scopeTabText,
-                feedScope === 'all' && styles.scopeTabTextActive,
-                isDark && feedScope !== 'all' && styles.textMutedDark
-              ]}
-              numberOfLines={1}
-            >
-              전체
-            </Text>
-          </TouchableOpacity>
         </View>
 
         {/* 가로 슬림 키워드 칩 바 */}
@@ -372,16 +340,6 @@ export function FeedScreen({
           contentContainerStyle={styles.keywordScrollContent}
           style={styles.keywordScrollView}
         >
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setDrawerOpen(true)}
-            style={[styles.keywordEditPill, isDark && styles.keywordEditPillDark]}
-          >
-            <Text style={[styles.keywordEditText, isDark && styles.textMutedDark]}>
-              관심분야 ⚙
-            </Text>
-          </TouchableOpacity>
-
           {prefs.keywords.map((kw) => (
             <View key={kw} style={[styles.keywordPill, isDark && styles.keywordPillDark]}>
               <Text style={[styles.keywordPillText, isDark && styles.textDark]}>
@@ -543,13 +501,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
+  brandIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8
+  },
   appTitle: {
     fontSize: 22,
     fontWeight: '800',
     color: '#111827',
-    letterSpacing: -0.6
+    letterSpacing: 0.6
   },
   regionTag: {
+    marginLeft: 4,
     backgroundColor: '#ffffff',
     paddingHorizontal: 11,
     paddingVertical: 5,
