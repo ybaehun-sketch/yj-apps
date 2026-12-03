@@ -177,6 +177,8 @@ function withAdminNoIndexHeader(request: Request, response: Response): Response 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     applyEnv(env);
+    const { ensureLocalEnvLoaded } = await import("./lib/server-env.server");
+    await ensureLocalEnvLoaded();
     try {
       const url = new URL(request.url);
       if (url.pathname === "/api/alerts/ingest" && request.method === "POST") {
