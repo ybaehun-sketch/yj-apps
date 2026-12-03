@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { PERSONAS, type PersonaId } from "@/lib/tarot";
+import { PERSONAS, parsePrescription, type PersonaId } from "@/lib/tarot";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteReading } from "@/lib/tarot.functions";
@@ -113,7 +113,7 @@ function Readings() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-serif font-bold">{r.title}</p>
                     <p className="truncate text-sm text-muted-foreground">
-                      {r.prescription ? r.prescription : `${p.name}와의 상담`}
+                      {parsePrescription(r.prescription)?.line ?? `${p.name}와의 상담`}
                     </p>
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">

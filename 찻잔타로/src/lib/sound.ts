@@ -82,4 +82,12 @@ export const sfx = {
     tone(2637, 0, 0.6, 0.03);
     tone(3951, 0.005, 0.4, 0.015);
   },
+  // 꿈소반 복권 긁기 효과음 재활용
+  scratch() {
+    tone(1800 + Math.random() * 600, 0, 0.03, 0.015, "square");
+  },
+  reward() {
+    [783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => tone(f, i * 0.08, 0.7, 0.06, "triangle"));
+    haptic(35);
+  },
 };

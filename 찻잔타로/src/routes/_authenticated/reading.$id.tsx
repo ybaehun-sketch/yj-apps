@@ -1,5 +1,4 @@
 import { QRCodeSVG } from "qrcode.react";
-import { stampFor } from "@/lib/stamps";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CardFace, PersonaAvatar } from "@/components/TarotCardView";
-import { PERSONAS, POSITIONS, cardById, type DrawnCard, type PersonaId } from "@/lib/tarot";
+import { PERSONAS, POSITIONS, cardById, encodeLuckyCardToken, parsePrescription, type DrawnCard, type PersonaId, type PrescriptionLucky } from "@/lib/tarot";
 import { grantGuestAdTurn, makeGuestPrescription, makePrescription, sendGuestMessage, sendMessage } from "@/lib/tarot.functions";
 import { useI18n, usePersonaText } from "@/lib/i18n";
 import { cardText } from "@/lib/tarot-i18n";
@@ -111,7 +110,14 @@ function Chat({ id }: { id: string }) {
   const [pending, setPending] = useState(false);
   const [prescription, setPrescription] = useState<string | null>(reading.prescription);
   const [rxOpen, setRxOpen] = useState(false);
+  const [rxAdOpen, setRxAdOpen] = useState(false);
   const [rxBusy, setRxBusy] = useState(false);
+  const [luckyUnlocked, setLuckyUnlocked] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(`teacup-rx-lucky-${id}`) === "1";
+  });
+  const canShowLuckyAd = isAppWrapper() || ADSENSE_APPROVED;
+  const parsedRx = parsePrescription(prescription);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -245,8 +251,7 @@ function Chat({ id }: { id: string }) {
     }
   }
 
-  async function finish() {
-    setRxOpen(true);
+  async function ensurePrescription() {
     if (prescription) return;
     setRxBusy(true);
     try {
@@ -286,6 +291,16 @@ function Chat({ id }: { id: string }) {
     } finally {
       setRxBusy(false);
     }
+  }
+
+  function finish() {
+    if (canShowLuckyAd && !luckyUnlocked) {
+      setRxAdOpen(true);
+      void ensurePrescription();
+      return;
+    }
+    setRxOpen(true);
+    void ensurePrescription();
   }
 
   return (
@@ -451,16 +466,27 @@ function Chat({ id }: { id: string }) {
         }}
       />
 
+      <RewardedAdDialog
+        open={rxAdOpen}
+        onOpenChange={setRxAdOpen}
+        onReward={() => {
+          setLuckyUnlocked(true);
+          try {
+            localStorage.setItem(`teacup-rx-lucky-${id}`, "1");
+          } catch { /* ignore */ }
+          setRxOpen(true);
+        }}
+      />
+
       <PrescriptionDialog
+        readingId={id}
         open={rxOpen}
         onOpenChange={setRxOpen}
         busy={rxBusy}
-        line={prescription}
-        personaName={personaName}
-        personaId={persona.id}
-        personaEmoji={persona.emoji}
-        cards={cards}
-        posLabels={posLabels}
+        lucky={
+          parsedRx?.lucky ??
+          (parsedRx?.line ? { color: "연노랑", colorHex: "#F5D76E", number: "7", action: parsedRx.line } : null)
+        }
       />
     </main>
   );
@@ -481,33 +507,100 @@ const SNS = [
   { name: "밴드", icon: "B" },
   { name: "문자", icon: "문" },
 ];
-const SEAL: Record<string, string> = { sister: "茶", fact: "✔", witch: "☾" };
-
 function PrescriptionDialog({
+  readingId,
   open,
   onOpenChange,
   busy,
-  line,
-  personaName,
-  personaEmoji,
-  personaId,
-  cards,
-  posLabels,
+  lucky,
 }: {
+  readingId: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   busy: boolean;
-  line: string | null;
-  personaName: string;
-  personaEmoji: string;
-  personaId: string;
-  cards: DrawnCard[];
-  posLabels: Record<string, string>;
+  lucky: PrescriptionLucky | null;
 }) {
   const { t, lang } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const [scratched, setScratched] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(`teacup-rx-scratched-${readingId}`) === "1";
+  });
   const locale = lang === "ja" ? "ja-JP" : lang === "zh-TW" ? "zh-TW" : lang === "en" ? "en-US" : "ko-KR";
   const today = new Date().toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
+  const cardToken = lucky
+    ? encodeLuckyCardToken({
+        color: lucky.color,
+        colorHex: lucky.colorHex ?? "#F5D76E",
+        number: lucky.number,
+        action: lucky.action,
+        date: today,
+        lang,
+      })
+    : "";
+  const cardUrl = cardToken ? `${APP_URL}/card?d=${cardToken}` : APP_URL;
+  const cardImageUrl = cardToken ? `${APP_URL}/api/public/lucky-card.svg?d=${cardToken}` : `${APP_URL}/og-image.jpg`;
+
+  function markScratched() {
+    setScratched(true);
+    try {
+      localStorage.setItem(`teacup-rx-scratched-${readingId}`, "1");
+    } catch { /* ignore */ }
+    sfx.reward();
+  }
+
+  // 꿈소반 LottoScratch 캔버스 금박 긁기 레이어 재활용
+  useEffect(() => {
+    if (!open || busy || !lucky || scratched) return;
+    const timer = setTimeout(() => {
+      const cv = canvasRef.current;
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      cv.width = r.width * 2;
+      cv.height = r.height * 2;
+      const g = cv.getContext("2d");
+      if (!g) return;
+      const grad = g.createLinearGradient(0, 0, cv.width, cv.height);
+      grad.addColorStop(0, "#d9be8b");
+      grad.addColorStop(0.5, "#f3e3be");
+      grad.addColorStop(1, "#c8a464");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = "#5c4330";
+      g.font = `bold ${Math.round(cv.width / 15)}px serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(t("rxScratchCoin"), cv.width / 2, cv.height / 2);
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [open, busy, lucky, scratched, t]);
+
+  function scratch(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current || scratched) return;
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * 2;
+    const y = (e.clientY - r.top) * 2;
+    const g = cv.getContext("2d");
+    if (!g) return;
+    g.globalCompositeOperation = "destination-out";
+    g.beginPath();
+    g.arc(x, y, 42, 0, Math.PI * 2);
+    g.fill();
+    if (Math.random() < 0.3) sfx.scratch();
+    if (Math.random() < 0.12) {
+      const d = g.getImageData(0, 0, cv.width, cv.height).data;
+      let clear = 0;
+      for (let i = 3; i < d.length; i += 64) if (d[i] === 0) clear++;
+      if (clear / (d.length / 64) > 0.45) {
+        markScratched();
+      }
+    }
+  }
 
   async function makeImage() {
     if (!ref.current) throw new Error("no card");
@@ -530,15 +623,15 @@ function PrescriptionDialog({
   const ready = useRef<Promise<{ url: string; file: File }> | null>(null);
   useEffect(() => {
     ready.current = null;
-    if (!open || busy || !line) return;
+    if (!open || busy || !lucky || !scratched) return;
     const timer = setTimeout(() => {
       ready.current = makeImage();
       ready.current.catch(() => { ready.current = null; });
     }, 400);
     return () => clearTimeout(timer);
-  }, [open, busy, line]);
+  }, [open, busy, lucky?.color, lucky?.number, lucky?.action, scratched]);
 
-  async function run(kind: "save" | "share") {
+  async function run(kind: "save" | "share" | "imageOnly") {
     let img: { url: string; file: File };
     try {
       img = await (ready.current ?? makeImage());
@@ -551,14 +644,29 @@ function PrescriptionDialog({
       toast.success(t("rxSaved"));
       return;
     }
-    const shareText = `${t("rxTitle")}\n“${line}”\n${APP_URL}`;
+    if (kind === "imageOnly") {
+      try {
+        if (navigator.canShare?.({ files: [img.file] })) {
+          await navigator.share({ files: [img.file] });
+          return;
+        }
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+      }
+      try { await navigator.clipboard?.writeText(cardImageUrl); } catch { /* ignore */ }
+      download(img.url);
+      toast.success(t("rxImageLinkCopied"));
+      return;
+    }
+    const luckyText = lucky ? `\n${t("rxLuckySummary", lucky)}` : "";
+    const shareText = `${t("rxScratchTitle")}${luckyText}\n${t("rxShareCta")}: ${APP_URL}`;
     try {
       if (navigator.canShare?.({ files: [img.file] })) {
-        await navigator.share({ files: [img.file], title: t("rxTitle"), text: shareText });
+        await navigator.share({ files: [img.file], title: t("rxScratchTitle"), text: shareText });
         return;
       }
       if (navigator.share) {
-        await navigator.share({ title: t("rxTitle"), text: shareText, url: APP_URL });
+        await navigator.share({ title: t("rxScratchTitle"), text: shareText, url: APP_URL });
         return;
       }
     } catch (e) {
@@ -569,10 +677,10 @@ function PrescriptionDialog({
     toast.success(t("rxSavedAndCopied"));
   }
 
-  async function copyLink(silent = false) {
+  async function copyUrl(targetUrl: string, successMsg: string, silent = false) {
     try {
-      await navigator.clipboard.writeText(APP_URL);
-      if (!silent) toast.success(t("rxLinkCopied"));
+      await navigator.clipboard.writeText(targetUrl);
+      if (!silent) toast.success(successMsg);
       return true;
     } catch {
       if (!silent) toast.error(t("rxCopyFail"));
@@ -581,8 +689,8 @@ function PrescriptionDialog({
   }
 
   async function openSns(name: string) {
-    const u = encodeURIComponent(APP_URL);
-    const enc = encodeURIComponent(`${t("rxTitle")} “${line}”`);
+    const u = encodeURIComponent(cardUrl);
+    const enc = encodeURIComponent(`${t("rxScratchTitle")} · ${lucky?.action ?? ""}`);
     const urls: Record<string, string> = {
       X: `https://twitter.com/intent/tweet?text=${enc}&url=${u}`,
       페이스북: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
@@ -593,81 +701,102 @@ function PrescriptionDialog({
       window.open(urls[name], "_blank", "noopener,noreferrer");
       return;
     }
-    // 카카오톡·인스타그램은 웹 바로가기가 없어 이미지 공유 창 + 링크 복사로 연결
-    await copyLink(true);
-    toast.success(t("rxLinkCopied"));
+    if (name === "인스타그램") {
+      await run("imageOnly");
+      return;
+    }
+    // 카카오톡: 카드 이미지 + 찻잔타로 주소 함께 공유
     await run("share");
   }
-
 
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm border-none bg-background p-4">
-        <DialogTitle className="sr-only">{t("rxTitle")}</DialogTitle>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto overflow-x-hidden border-none bg-background p-4">
+        <DialogTitle className="sr-only">{t("rxScratchTitle")}</DialogTitle>
         <div
           ref={ref}
           className="rx-paper relative mx-auto flex aspect-[9/16] w-full max-w-[300px] flex-col items-center justify-between overflow-hidden rounded-2xl p-6 text-center text-cocoa"
         >
-          <div className="absolute inset-3 rounded-xl border border-gold/70" />
-          <div className="absolute inset-[18px] rounded-lg border border-gold/30" />
+          <div className="pointer-events-none absolute inset-3 rounded-xl border border-gold/70" />
+          <div className="pointer-events-none absolute inset-[18px] rounded-lg border border-gold/30" />
           <div className="relative pt-5">
-            <p className="text-[9px] tracking-[0.4em] text-primary">{t("rxBadge")}</p>
-            <p className="mt-2 font-serif text-[22px] font-bold">{t("rxTitle")}</p>
+            <p className="text-[9px] tracking-[0.4em] text-primary">TEACUP TAROT</p>
+            <p className="mt-2 font-serif text-[22px] font-bold">{t("rxScratchTitle")}</p>
             <p className="mt-1 text-[10px] tracking-widest opacity-70">{today}</p>
           </div>
-          <div className="relative flex gap-2">
-            {cards.map((c) => {
-              const card = cardById(c.id);
-              const ct = cardText(card, lang);
-              return (
-                <div key={c.position} className="flex w-[62px] flex-col items-center rounded-md border border-gold/80 bg-gold/10 px-1 py-2">
-                  <span className="text-[8px] tracking-widest text-primary">{posLabels[c.position] ?? c.position}</span>
-                  {stampFor(card.id) ? (
-                    <img src={stampFor(card.id)} alt={ct.label} className="my-1 size-[52px] rounded-full" />
-                  ) : (
-                    <span className="my-1 text-2xl">{card.symbol}</span>
+
+          <div className="relative flex w-full flex-col items-center justify-center px-2">
+            {/* 오늘의 색 · 숫자 */}
+            <div className="flex w-full items-center justify-center gap-6">
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="text-[9px] tracking-widest text-primary">{t("rxLuckyColor")}</span>
+                <div className="flex items-center gap-1.5">
+                  {lucky?.colorHex && (
+                    <span
+                      className="size-3.5 shrink-0 rounded-full border border-cocoa/20"
+                      style={{ backgroundColor: lucky.colorHex }}
+                    />
                   )}
-                  <span className="font-serif text-[9px] leading-tight">{ct.name}</span>
+                  <span className="font-serif text-[15px] font-bold">{lucky?.color ?? "—"}</span>
                 </div>
-              );
-            })}
-          </div>
-          <div className="relative w-full px-2">
-            <div className="mx-auto mb-3 h-px w-16 bg-gold/60" />
-            <p className="min-h-20 font-serif text-[17px] font-bold leading-relaxed">
-              {busy || !line ? t("rxWriting") : `“${line}”`}
-            </p>
-            <div className="mx-auto mt-3 h-px w-16 bg-gold/60" />
-          </div>
-          <div className="relative flex w-full items-end justify-between gap-2 px-3 pb-5">
-            <div className="text-left">
-              <p className="text-[9px] tracking-widest text-primary">{t("rxReaderLabel")}</p>
-              <p className="font-serif text-xs">{personaName}</p>
-              <p className="mt-2 text-[9px] tracking-[0.3em] text-primary">{t("brandTitle")}</p>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <div className="rounded-md bg-card p-1">
-                <QRCodeSVG value={APP_URL} size={44} bgColor="transparent" fgColor="currentColor" className="text-cocoa" />
               </div>
-              <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="text-[8px] tracking-wider text-primary underline underline-offset-2">{t("rxVisitLink")}</a>
+              <span className="h-8 w-px bg-gold/45" />
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="text-[9px] tracking-widest text-primary">{t("rxLuckyNumber")}</span>
+                <span className="font-serif text-[20px] font-bold leading-none">{lucky?.number ?? "—"}</span>
+              </div>
             </div>
-            <div className="rx-seal flex size-12 rotate-[-12deg] items-center justify-center rounded-full font-serif text-xl text-primary-foreground">
-              {SEAL[personaId] ?? "✦"}
+
+            {/* 오늘의 행운 행동 */}
+            <div className="mt-5 w-full">
+              <div className="mx-auto mb-3.5 h-px w-16 bg-gold/60" />
+              <p className="mb-1.5 text-[9px] tracking-[0.25em] text-primary">{t("rxLuckyActionLabel")}</p>
+              <p className="min-h-14 font-serif text-[16px] font-bold leading-relaxed">
+                {busy || !lucky ? t("rxWriting") : `“${lucky.action}”`}
+              </p>
+              <div className="mx-auto mt-3.5 h-px w-16 bg-gold/60" />
             </div>
+
+            {/* 금박 긁기 커버 (다 긁으면 사라짐) */}
+            {!busy && lucky && !scratched && (
+              <canvas
+                ref={canvasRef}
+                className="absolute inset-0 z-10 h-full w-full touch-none cursor-pointer rounded-xl"
+                onPointerDown={(e) => {
+                  drawing.current = true;
+                  scratch(e);
+                }}
+                onPointerMove={scratch}
+                onPointerUp={() => (drawing.current = false)}
+                onPointerLeave={() => (drawing.current = false)}
+              />
+            )}
+          </div>
+
+          <div className="relative flex flex-col items-center gap-1 pb-4">
+            <div className="rounded-md bg-card p-1">
+              <QRCodeSVG value={APP_URL} size={46} bgColor="transparent" fgColor="currentColor" className="text-cocoa" />
+            </div>
+            <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="text-[9px] font-semibold tracking-tight text-primary underline underline-offset-2">
+              {t("rxVisitLink")}
+            </a>
           </div>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => void run("save")} disabled={busy || !line}>
+        <p className="text-center text-xs text-muted-foreground">
+          {scratched ? t("rxScratchRevealed") : t("rxScratchHint")}
+        </p>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => void run("save")} disabled={busy || !lucky || !scratched}>
             {t("rxSaveImage")}
           </Button>
-          <Button onClick={() => void run("share")} disabled={busy || !line}>
+          <Button onClick={() => void run("share")} disabled={busy || !lucky || !scratched}>
             {t("rxShare")}
           </Button>
         </div>
-        <div className="mt-1 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-          <span className="flex-1 truncate text-xs text-muted-foreground">{APP_URL}</span>
-          <Button size="sm" variant="secondary" onClick={() => void copyLink()}>{t("rxCopy")}</Button>
+        <div className="mt-1 flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{cardUrl}</span>
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={() => void copyUrl(cardUrl, t("rxLinkCopied"))}>{t("rxCopy")}</Button>
         </div>
         <div className="grid grid-cols-6 gap-1 text-center">
           {SNS.map((s) => (

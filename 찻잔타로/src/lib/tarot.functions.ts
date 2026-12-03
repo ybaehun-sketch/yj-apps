@@ -1126,22 +1126,14 @@ export const makePrescription = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true })
       .limit(40);
     const transcript = (rows ?? []).map((r) => `${r.role === "user" ? "나" : "상담사"}: ${r.content}`).join("\n");
-    const p = PERSONAS[reading.persona as PersonaId] ?? PERSONAS.sister;
-    const rxLang =
-      data.language === "en"
-        ? "Write ONLY ONE short, warm takeaway sentence in natural English (under 15 words). No quotes, emojis, or hashtags."
-        : data.language === "ja"
-          ? "日本語で自然な温かいひと言メッセージ（25文字以内）だけを1文出力してください。引用符・絵文字・ハッシュタグは禁止。"
-          : data.language === "zh-TW"
-            ? "請用台灣繁體中文寫出一句溫暖的專屬處方籤（25字以內），只輸出一句話，不要引號、表情符號或標籤。"
-            : "25자 이내의 감성적인 한국어 한 문장만, 따옴표·이모지·해시태그 없이 출력해.";
-    const text = await ask(
-      `너는 ${p.name}. 아래 타로 상담을 마무리하며 간직할 '마음 처방전' 한 줄을 써. 말투는 ${p.title}답게. ${rxLang}`,
-      [{ role: "user", content: `고민: ${reading.concern}\n\n대화:\n${transcript}` }],
-    );
-    const line = (text.split("\n")[0] ?? "").replace(/^["'“”]+|["'“”]+$/g, "").trim();
-    await supabase.from("readings").update({ prescription: line }).eq("id", reading.id);
-    return { prescription: line };
+    const serialized = await generatePrescriptionBundle({
+      personaId: reading.persona,
+      concern: reading.concern,
+      transcript,
+      language: data.language,
+    });
+    await supabase.from("readings").update({ prescription: serialized }).eq("id", reading.id);
+    return { prescription: serialized };
   });
 
 // --- 무로그인 손님(게스트) 전용 상담 · 서명 토큰 기반 비용 방어선 ---
@@ -1319,19 +1311,64 @@ export const makeGuestPrescription = createServerFn({ method: "POST" })
     const state = await verifyGuestToken<GuestTurnState>(data.turnToken);
     if (!state) throw new Error("상담 정보를 확인할 수 없어요.");
     const transcript = data.messages.slice(-40).map((m) => `${m.role === "user" ? "나" : "상담사"}: ${m.content}`).join("\n");
-    const p = PERSONAS[data.persona as PersonaId] ?? PERSONAS.sister;
-    const rxLang =
-      data.language === "en"
-        ? "Write ONLY ONE short, warm takeaway sentence in natural English (under 15 words). No quotes, emojis, or hashtags."
-        : data.language === "ja"
-          ? "日本語で自然な温かいひと言メッセージ（25文字以内）だけを1文出力してください。引用符・絵文字・ハッシュタグは禁止。"
-          : data.language === "zh-TW"
-            ? "請用台灣繁體中文寫出一句溫暖的專屬處方籤（25字以內），只輸出一句話，不要引號、表情符號或標籤。"
-            : "25자 이내의 감성적인 한국어 한 문장만, 따옴표·이모지·해시태그 없이 출력해.";
-    const text = await ask(
-      `너는 ${p.name}. 아래 타로 상담을 마무리하며 간직할 '마음 처방전' 한 줄을 써. 말투는 ${p.title}답게. ${rxLang}`,
-      [{ role: "user", content: `고민: ${data.concern}\n\n대화:\n${transcript}` }],
-    );
-    const line = (text.split("\n")[0] ?? "").replace(/^["'“”]+|["'“”]+$/g, "").trim();
-    return { prescription: line };
+    const serialized = await generatePrescriptionBundle({
+      personaId: data.persona,
+      concern: data.concern,
+      transcript,
+      language: data.language,
+    });
+    return { prescription: serialized };
   });
+
+async function generatePrescriptionBundle({
+  personaId,
+  concern,
+  transcript,
+  language,
+}: {
+  personaId: string;
+  concern: string;
+  transcript: string;
+  language?: string | undefined;
+}): Promise<string> {
+  const { pickRandomColorAndNumber, serializePrescription } = await import("@/lib/tarot");
+  const { color, colorHex, number } = pickRandomColorAndNumber(language);
+  const p = PERSONAS[personaId as PersonaId] ?? PERSONAS.sister;
+
+  const actionPrompt =
+    language === "en"
+      ? `Write ONLY ONE witty, punchy, share-worthy 1-2 line lucky action in English (under 18 words) tailored to this user's situation. No quotes, emojis, or hashtags. Example vibe: "Drop the drama for a day and treat yourself to a guilt-free shopping spree!!"`
+      : language === "ja"
+        ? `この相談内容にぴったりの、思わず誰かにシェアしたくなるウィットに富んだ今日の行動（1〜2行・35文字以内）を日本語で1つだけ出力してください。引用符・絵文字・ハッシュタグ禁止。例:「今日は彼のことを頭から追い出して、自分のために思いっきりショッピング!!」`
+        : language === "zh-TW"
+          ? `請根據這次諮詢內容，用台灣繁體中文寫出1句幽默犀利、讓人想截圖分享的今日行動（1～2行、35字以內），不要引號、表情符號或標籤。範例語氣：「今天先把那傢伙放一邊，為自己痛快血拚一場!!」`
+          : `아래 상담 내용(고민과 대화)을 바탕으로, 친구에게 캡처해서 공유하고 싶을 만큼 재치 있고 속 시원한 '오늘의 행운 행동' 1~2줄(35자 이내)만 딱 써줘. 따옴표·이모지·해시태그는 절대 쓰지 마.
+예시 톤:
+- 연애/바람 고민: 오늘 하루는 그 녀석을 비우고 나를 위해 맘껏 쇼핑!!
+- 직장 스트레스: 퇴근 후 폰 뒤집어 놓고 치맥으로 스트레스 박살!!
+- 진로/돈 걱정: 걱정은 내일로 미루고 오늘은 내가 좋아하는 거 하나 딱 결제!!`;
+
+  const raw = await ask(
+    `너는 ${p.name}. 말투의 재치(${p.title})는 살리되, 뻔한 위로 말고 지금 상황에 딱 맞는 센스 있는 행동 1가지만 출력해. ${actionPrompt}`,
+    [{ role: "user", content: `고민: ${concern}\n\n대화:\n${transcript}` }],
+  );
+
+  const fallbackAction =
+    language === "en"
+      ? "Forget the worries today and treat yourself like royalty!!"
+      : language === "ja"
+        ? "今日のモヤモヤは忘れて、自分の機嫌を全力でとる!!"
+        : language === "zh-TW"
+          ? "今天先把煩惱丟一邊，好好寵愛自己一場!!"
+          : "오늘 하루는 고민 비우고 나만을 위한 작은 사치 누리기!!";
+
+  const action =
+    (raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 2).join(" ") ?? "")
+      .replace(/^["'“”]+|["'“”]+$/g, "")
+      .trim() || fallbackAction;
+
+  return serializePrescription({
+    line: action,
+    lucky: { color, colorHex, number, action },
+  });
+}

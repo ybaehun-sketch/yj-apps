@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CardRouteImport } from './routes/card'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedReadingsRouteImport } from './routes/_authenticat
 import { Route as GuideIndexRouteImport } from './routes/guide.index'
 import { Route as GuideSlugRouteImport } from './routes/guide.$slug'
 import { Route as AuthenticatedReadingIdRouteImport } from './routes/_authenticated/reading.$id'
+import { Route as ApiPublicLuckyCardDotsvgRouteImport } from './routes/api/public/lucky-card[.]svg'
 import { Route as EnGuideIndexRouteImport } from './routes/en.guide.index'
 import { Route as EnGuideSlugRouteImport } from './routes/en.guide.$slug'
 import { Route as JaGuideIndexRouteImport } from './routes/ja.guide.index'
@@ -49,6 +51,11 @@ const AboutRoute = AboutRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardRoute = CardRouteImport.update({
+  id: '/card',
+  path: '/card',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -106,6 +113,12 @@ const AuthenticatedReadingIdRoute = AuthenticatedReadingIdRouteImport.update({
   path: '/reading/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicLuckyCardDotsvgRoute =
+  ApiPublicLuckyCardDotsvgRouteImport.update({
+    id: '/api/public/lucky-card.svg',
+    path: '/api/public/lucky-card.svg',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EnGuideIndexRoute = EnGuideIndexRouteImport.update({
   id: '/en/guide/',
   path: '/en/guide/',
@@ -146,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
+  '/card': typeof CardRoute
   '/contact': typeof ContactRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
@@ -157,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide/': typeof GuideIndexRoute
   '/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/api/public/lucky-card.svg': typeof ApiPublicLuckyCardDotsvgRoute
   '/en/guide/$slug': typeof EnGuideSlugRoute
   '/ja/guide/$slug': typeof JaGuideSlugRoute
   '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
@@ -169,6 +184,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
+  '/card': typeof CardRoute
   '/contact': typeof ContactRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
@@ -180,6 +196,7 @@ export interface FileRoutesByTo {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide': typeof GuideIndexRoute
   '/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/api/public/lucky-card.svg': typeof ApiPublicLuckyCardDotsvgRoute
   '/en/guide/$slug': typeof EnGuideSlugRoute
   '/ja/guide/$slug': typeof JaGuideSlugRoute
   '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
@@ -194,6 +211,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
+  '/card': typeof CardRoute
   '/contact': typeof ContactRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
@@ -205,6 +223,7 @@ export interface FileRoutesById {
   '/guide/$slug': typeof GuideSlugRoute
   '/guide/': typeof GuideIndexRoute
   '/_authenticated/reading/$id': typeof AuthenticatedReadingIdRoute
+  '/api/public/lucky-card.svg': typeof ApiPublicLuckyCardDotsvgRoute
   '/en/guide/$slug': typeof EnGuideSlugRoute
   '/ja/guide/$slug': typeof JaGuideSlugRoute
   '/zh-tw/guide/$slug': typeof ZhTwGuideSlugRoute
@@ -219,6 +238,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/auth'
+    | '/card'
     | '/contact'
     | '/membership'
     | '/privacy'
@@ -230,6 +250,7 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide/'
     | '/reading/$id'
+    | '/api/public/lucky-card.svg'
     | '/en/guide/$slug'
     | '/ja/guide/$slug'
     | '/zh-tw/guide/$slug'
@@ -242,6 +263,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/auth'
+    | '/card'
     | '/contact'
     | '/membership'
     | '/privacy'
@@ -253,6 +275,7 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide'
     | '/reading/$id'
+    | '/api/public/lucky-card.svg'
     | '/en/guide/$slug'
     | '/ja/guide/$slug'
     | '/zh-tw/guide/$slug'
@@ -266,6 +289,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/about'
     | '/auth'
+    | '/card'
     | '/contact'
     | '/membership'
     | '/privacy'
@@ -277,6 +301,7 @@ export interface FileRouteTypes {
     | '/guide/$slug'
     | '/guide/'
     | '/_authenticated/reading/$id'
+    | '/api/public/lucky-card.svg'
     | '/en/guide/$slug'
     | '/ja/guide/$slug'
     | '/zh-tw/guide/$slug'
@@ -291,6 +316,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
+  CardRoute: typeof CardRoute
   ContactRoute: typeof ContactRoute
   MembershipRoute: typeof MembershipRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -298,6 +324,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   GuideSlugRoute: typeof GuideSlugRoute
   GuideIndexRoute: typeof GuideIndexRoute
+  ApiPublicLuckyCardDotsvgRoute: typeof ApiPublicLuckyCardDotsvgRoute
   EnGuideSlugRoute: typeof EnGuideSlugRoute
   JaGuideSlugRoute: typeof JaGuideSlugRoute
   ZhTwGuideSlugRoute: typeof ZhTwGuideSlugRoute
@@ -335,6 +362,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/card': {
+      id: '/card'
+      path: '/card'
+      fullPath: '/card'
+      preLoaderRoute: typeof CardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -414,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReadingIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/lucky-card.svg': {
+      id: '/api/public/lucky-card.svg'
+      path: '/api/public/lucky-card.svg'
+      fullPath: '/api/public/lucky-card.svg'
+      preLoaderRoute: typeof ApiPublicLuckyCardDotsvgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/guide/': {
       id: '/en/guide/'
       path: '/en/guide'
@@ -488,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
+  CardRoute: CardRoute,
   ContactRoute: ContactRoute,
   MembershipRoute: MembershipRoute,
   PrivacyRoute: PrivacyRoute,
@@ -495,6 +537,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   GuideSlugRoute: GuideSlugRoute,
   GuideIndexRoute: GuideIndexRoute,
+  ApiPublicLuckyCardDotsvgRoute: ApiPublicLuckyCardDotsvgRoute,
   EnGuideSlugRoute: EnGuideSlugRoute,
   JaGuideSlugRoute: JaGuideSlugRoute,
   ZhTwGuideSlugRoute: ZhTwGuideSlugRoute,

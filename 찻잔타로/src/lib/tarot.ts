@@ -207,3 +207,126 @@ export const DAILY_MESSAGES: Record<number, string> = {
   20: "오래 기다린 소식이 들려올 수 있어요. 마음의 문을 열어두세요.",
   21: "하나의 매듭이 지어져요. 스스로에게 수고했다고 말해주세요.",
 };
+
+export type PrescriptionLucky = {
+  color: string;
+  colorHex?: string;
+  number: string;
+  action: string;
+};
+
+export type PrescriptionPayload = {
+  line: string;
+  lucky: PrescriptionLucky | null;
+};
+
+const LUCKY_COLORS = [
+  { hex: "#F5D76E", ko: "연노랑", en: "Warm Butter", ja: "淡い黄色", "zh-TW": "暖奶油黃" },
+  { hex: "#F2A68D", ko: "살구 코랄", en: "Peach Coral", ja: "ピーチ", "zh-TW": "蜜桃珊瑚" },
+  { hex: "#9EC5E8", ko: "하늘빛", en: "Sky Blue", ja: "空色", "zh-TW": "晴空藍" },
+  { hex: "#B8A9D9", ko: "라벤더", en: "Lavender", ja: "ラベンダー", "zh-TW": "薰衣草紫" },
+  { hex: "#A8CBB7", ko: "세이지 그린", en: "Sage Green", ja: "セージ", "zh-TW": "鼠尾草綠" },
+  { hex: "#E6B8A2", ko: "밀크티", en: "Milk Tea", ja: "ミルクティー", "zh-TW": "奶茶色" },
+  { hex: "#D97B66", ko: "테라코타", en: "Terracotta", ja: "テラコッタ", "zh-TW": "赤陶橘" },
+  { hex: "#E8C39E", ko: "샴페인 골드", en: "Champagne", ja: "シャンパン", "zh-TW": "香檳金" },
+  { hex: "#7FA69E", ko: "비취빛", en: "Jade Mist", ja: "翡翠色", "zh-TW": "翡翠綠" },
+  { hex: "#E7A1B0", ko: "로즈 핑크", en: "Rose Pink", ja: "ローズ", "zh-TW": "玫瑰粉" },
+  { hex: "#8FA8C8", ko: "데님 블루", en: "Denim Blue", ja: "デニム", "zh-TW": "丹寧藍" },
+  { hex: "#F4EFE6", ko: "아이보리", en: "Ivory", ja: "アイボリー", "zh-TW": "象牙白" },
+] as const;
+
+/** 비용 0원 랜덤 색(컬러칩 포함) + 랜덤 행운 숫자(1~99) 생성 */
+export function pickRandomColorAndNumber(language?: string): { color: string; colorHex: string; number: string } {
+  const c = LUCKY_COLORS[Math.floor(Math.random() * LUCKY_COLORS.length)] ?? LUCKY_COLORS[0];
+  const color =
+    language === "en" ? c.en : language === "ja" ? c.ja : language === "zh-TW" ? c["zh-TW"] : c.ko;
+  const number = String(Math.floor(Math.random() * 99) + 1);
+  return { color, colorHex: c.hex, number };
+}
+
+/** DB에 저장된 처방전 문자열(JSON 또는 기존 단일 문장)을 안전하게 파싱한다. */
+export function parsePrescription(raw: string | null | undefined): PrescriptionPayload | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as { line?: unknown; lucky?: Partial<PrescriptionLucky> | null };
+      const line = typeof parsed.line === "string" ? parsed.line.trim() : "";
+      const l = parsed.lucky;
+      const lucky =
+        l && typeof l.color === "string" && typeof l.number === "string" && typeof l.action === "string"
+          ? {
+              color: l.color.trim(),
+              ...(typeof l.colorHex === "string" ? { colorHex: l.colorHex.trim() } : {}),
+              number: l.number.trim(),
+              action: l.action.trim(),
+            }
+          : null;
+      if (line || lucky) {
+        return { line: line || lucky?.action || "", lucky };
+      }
+    } catch {
+      /* 일반 문자열로 폴백 */
+    }
+  }
+  return { line: trimmed, lucky: null };
+}
+
+export function serializePrescription(payload: PrescriptionPayload): string {
+  return JSON.stringify(payload);
+}
+
+export type SharedLuckyCardData = {
+  color: string;
+  colorHex: string;
+  number: string;
+  action: string;
+  date: string;
+  lang?: string;
+};
+
+function toBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(token: string): string {
+  const padded = token.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((token.length + 3) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodeLuckyCardToken(data: SharedLuckyCardData): string {
+  return toBase64Url(
+    JSON.stringify({
+      c: data.color,
+      h: data.colorHex,
+      n: data.number,
+      a: data.action,
+      d: data.date,
+      l: data.lang ?? "ko",
+    }),
+  );
+}
+
+export function decodeLuckyCardToken(token: string | null | undefined): SharedLuckyCardData | null {
+  if (!token) return null;
+  try {
+    const raw = JSON.parse(fromBase64Url(token)) as Record<string, unknown>;
+    const color = String(raw["c"] ?? "").trim();
+    const colorHex = String(raw["h"] ?? "#F5D76E").trim();
+    const number = String(raw["n"] ?? "").trim();
+    const action = String(raw["a"] ?? "").trim();
+    const date = String(raw["d"] ?? "").trim();
+    const lang = String(raw["l"] ?? "ko").trim();
+    if (!color || !number || !action) return null;
+    return { color, colorHex: /^#[0-9a-fA-F]{6}$/.test(colorHex) ? colorHex : "#F5D76E", number, action, date, lang };
+  } catch {
+    return null;
+  }
+}
