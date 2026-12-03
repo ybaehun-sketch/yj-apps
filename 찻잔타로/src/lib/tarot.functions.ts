@@ -2,7 +2,24 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PERSONAS, cardById, cardLabel, labelCardNames, type DrawnCard, type PersonaId } from "./tarot";
-import { AD_ONLY_MODE, ADSENSE_APPROVED, DAILY_ADS, DAILY_READINGS, DAILY_READING_ADS, MAX_TURNS_PER_READING, isAdminEmail, kstDayKey, kstDayStartISO } from "./access";
+import {
+  AD_ONLY_MODE,
+  ADSENSE_APPROVED,
+  APP_DAILY_ADS,
+  APP_DAILY_READING_ADS,
+  APP_MAX_TURNS_PER_READING,
+  DAILY_ADS,
+  DAILY_READINGS,
+  DAILY_READING_ADS,
+  DAY_PASS_MAX_READINGS,
+  DAY_PASS_MAX_TURNS,
+  IAP_EXTEND_TURNS,
+  IAP_PRODUCTS,
+  MAX_TURNS_PER_READING,
+  isAdminEmail,
+  kstDayKey,
+  kstDayStartISO,
+} from "./access";
 import { portoneReady } from "./products";
 
 const FREE_TURNS = 2; // membership.ts의 FREE_TURNS와 같게 유지
@@ -1164,8 +1181,8 @@ async function verifyGuestToken<T>(token: string | undefined | null): Promise<T 
   }
 }
 
-type GuestDayState = { d: string; r: number; a: number };
-type GuestTurnState = { id: string; t: number; g: number };
+type GuestDayState = { d: string; r: number; a: number; p?: number };
+type GuestTurnState = { id: string; t: number; g: number; b?: number; dp?: number };
 
 async function resolveGuestDay(dayToken?: string | null): Promise<GuestDayState> {
   const today = kstDayKey();
@@ -1195,26 +1212,36 @@ function buildGuestOpeningRule(persona: PersonaId) {
 }
 
 export const getGuestStartStatus = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ dayToken: z.string().optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ dayToken: z.string().optional(), isApp: z.boolean().optional() }).parse(d ?? {}))
   .handler(async ({ data }) => {
     const state = await resolveGuestDay(data.dayToken);
+    const dayPass = state.p === 1;
+    const maxAdOpens = data.isApp ? APP_DAILY_READING_ADS : DAILY_READING_ADS;
     return {
-      freeLeft: Math.max(0, DAILY_READINGS - state.r),
-      adOpensLeft: Math.max(0, DAILY_READING_ADS - state.a),
+      dayPass,
+      freeLeft: dayPass ? Math.max(0, DAY_PASS_MAX_READINGS - state.r) : Math.max(0, DAILY_READINGS - state.r),
+      adOpensLeft: dayPass ? 0 : Math.max(0, maxAdOpens - state.a),
       dayToken: await signGuestToken(state),
     };
   });
 
 export const startGuestReading = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    startSchema.extend({ dayToken: z.string().optional() }).parse(d),
+    startSchema.extend({ dayToken: z.string().optional(), isApp: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data }) => {
     const state = await resolveGuestDay(data.dayToken);
     const nextState: GuestDayState = { ...state };
-    if (state.r >= DAILY_READINGS) {
+    const dayPass = state.p === 1;
+    if (dayPass) {
+      if (state.r >= DAY_PASS_MAX_READINGS) {
+        throw new Error("오늘 종일 패스로 이용 가능한 상담 횟수를 모두 썼어요.");
+      }
+      nextState.r += 1;
+    } else if (state.r >= DAILY_READINGS) {
       if (data.unlock !== "ad") throw new Error(DAILY_LIMIT_CODE);
-      if (state.a >= DAILY_READING_ADS) {
+      const maxAdOpens = data.isApp ? APP_DAILY_READING_ADS : DAILY_READING_ADS;
+      if (state.a >= maxAdOpens) {
         throw new Error("오늘 광고로 열 수 있는 상담을 모두 썼어요.");
       }
       nextState.a += 1;
@@ -1231,23 +1258,68 @@ export const startGuestReading = createServerFn({ method: "POST" })
       1200,
     );
     const reply = formatReply(raw, data.cards, data.language);
-    const turnState: GuestTurnState = { id, t: 0, g: 0 };
+    const turnState: GuestTurnState = { id, t: 0, g: 0, ...(dayPass ? { dp: 1 } : {}) };
     return {
       id,
       reply,
+      dayPass,
       dayToken: await signGuestToken(nextState),
       turnToken: await signGuestToken(turnState),
     };
   });
 
 export const grantGuestAdTurn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ turnToken: z.string() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ turnToken: z.string(), isApp: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     const state = await verifyGuestToken<GuestTurnState>(data.turnToken);
     if (!state) throw new Error("상담 정보를 확인할 수 없어요.");
-    if (state.g >= DAILY_ADS) return { ok: false as const, turnToken: data.turnToken };
+    const maxAds = data.isApp ? APP_DAILY_ADS : DAILY_ADS;
+    if (state.g >= maxAds) return { ok: false as const, turnToken: data.turnToken };
     const next: GuestTurnState = { ...state, g: state.g + 1 };
     return { ok: true as const, turnToken: await signGuestToken(next) };
+  });
+
+export const grantGuestIapPurchase = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      productId: z.enum([IAP_PRODUCTS.EXTEND_20, IAP_PRODUCTS.DAY_PASS]),
+      purchaseToken: z.string().min(4),
+      orderId: z.string().optional(),
+      dayToken: z.string().optional(),
+      turnToken: z.string().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    let nextDayToken = data.dayToken;
+    let nextTurnToken = data.turnToken;
+
+    if (data.productId === IAP_PRODUCTS.EXTEND_20) {
+      const turnState = await verifyGuestToken<GuestTurnState>(data.turnToken);
+      if (!turnState) throw new Error("상담 정보를 확인할 수 없어요.");
+      const nextTurn: GuestTurnState = {
+        ...turnState,
+        b: (turnState.b ?? 0) + IAP_EXTEND_TURNS,
+      };
+      nextTurnToken = await signGuestToken(nextTurn);
+    } else if (data.productId === IAP_PRODUCTS.DAY_PASS) {
+      const dayState = await resolveGuestDay(data.dayToken);
+      const nextDay: GuestDayState = { ...dayState, p: 1 };
+      nextDayToken = await signGuestToken(nextDay);
+
+      if (data.turnToken) {
+        const turnState = await verifyGuestToken<GuestTurnState>(data.turnToken);
+        if (turnState) {
+          nextTurnToken = await signGuestToken({ ...turnState, dp: 1 });
+        }
+      }
+    }
+
+    return {
+      ok: true as const,
+      productId: data.productId,
+      dayToken: nextDayToken,
+      turnToken: nextTurnToken,
+    };
   });
 
 export const sendGuestMessage = createServerFn({ method: "POST" })
@@ -1265,7 +1337,11 @@ export const sendGuestMessage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const state = await verifyGuestToken<GuestTurnState>(data.turnToken);
     if (!state) throw new Error("상담 정보를 확인할 수 없어요.");
-    const allowed = Math.min(MAX_TURNS_PER_READING, FREE_TURNS + state.g * AD_TURNS);
+    const baseAllowed =
+      state.dp === 1
+        ? DAY_PASS_MAX_TURNS
+        : Math.min(APP_MAX_TURNS_PER_READING, FREE_TURNS + state.g * AD_TURNS);
+    const allowed = baseAllowed + (state.b ?? 0);
     if (state.t >= allowed) throw new Error(TURN_LIMIT_MSG);
 
     const all: Msg[] = [...data.messages, { role: "user", content: data.text }];

@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "찻잔타로",
+    "slug": "teacuptarot-mobile",
+    "owner": "yoobh",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "newArchEnabled": false,
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#faf3eb"
+    },
+    "android": {
+      "package": "app.yjstudio.teacuptarot",
+      "versionCode": 1,
+      "permissions": [
+        "com.android.vending.BILLING"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#faf3eb"
+      }
+    },
+    "extra": {
+      "webBaseUrl": "https://teacuptarot.com/?app=1",
+      "admobAppId": "ca-app-pub-1356528417680958~1089966093",
+      "admobRewardedUnitId": "ca-app-pub-1356528417680958/2758270983",
+      "eas": {
+        "projectId": "7f7deb32-f3ff-4073-8d94-405ca92f7083"
+      }
+    },
+    "plugins": [
+      "expo-iap",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-1356528417680958~1089966093",
+          "iosAppId": "ca-app-pub-3940256099942544~1458242517"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 35,
+            "extraProguardRules": "-keep class com.google.android.gms.ads.** { *; }\n-keep class com.google.android.gms.internal.ads.** { *; }\n-keepattributes *Annotation*\n-keepattributes Signature"
+          }
+        }
+      ]
+    ]
+  }
+}

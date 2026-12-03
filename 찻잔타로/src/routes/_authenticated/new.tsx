@@ -6,12 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { CardBack, FlipCard, PersonaAvatar } from "@/components/TarotCardView";
 import { CardSpread } from "@/components/CardSpread";
 import { DECK, PERSONAS, POSITIONS, shuffle, type PersonaId } from "@/lib/tarot";
-import { DAILY_LIMIT_CODE, getGuestStartStatus, getStartStatus, startGuestReading, startReading } from "@/lib/tarot.functions";
+import { DAILY_LIMIT_CODE, getGuestStartStatus, getStartStatus, grantGuestIapPurchase, startGuestReading, startReading } from "@/lib/tarot.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { FixedAdBanner, RewardedAdDialog, isAppWrapper } from "@/components/MockAds";
+import { FixedAdBanner, RewardedAdDialog, isAppWrapper, requestNativeIapPurchase } from "@/components/MockAds";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getMembership, syncWallet } from "@/lib/membership";
-import { AD_ONLY_MODE, ADSENSE_APPROVED } from "@/lib/access";
+import { AD_ONLY_MODE, ADSENSE_APPROVED, IAP_PRODUCTS, kstDayKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import { sfx } from "@/lib/sound";
 import { useI18n, usePersonaText } from "@/lib/i18n";
@@ -59,9 +59,11 @@ function NewReading() {
       } else {
         setIsGuest(true);
         const dayToken = localStorage.getItem("teacup-guest-day") ?? undefined;
-        getGuestStartStatus({ data: { dayToken } })
+        getGuestStartStatus({ data: { dayToken, isApp: isAppWrapper() } })
           .then((res) => {
             localStorage.setItem("teacup-guest-day", res.dayToken);
+            if (res.dayPass) localStorage.setItem("teacup-day-pass", kstDayKey());
+            else localStorage.removeItem("teacup-day-pass");
             setStatus({ freeLeft: res.freeLeft, adOpensLeft: res.adOpensLeft });
           })
           .catch(() => {});
@@ -119,6 +121,7 @@ function NewReading() {
             unlock: unlock === "ad" ? "ad" : undefined,
             dayToken,
             language: lang,
+            isApp: isAppWrapper(),
           },
         });
         localStorage.setItem("teacup-guest-day", res.dayToken);
@@ -134,6 +137,7 @@ function NewReading() {
             },
             messages: [{ id: "m0", role: "assistant", content: res.reply }],
             turnToken: res.turnToken,
+            dayPass: res.dayPass,
           }),
         );
         sessionStorage.removeItem("pending-concern");
@@ -207,7 +211,7 @@ function NewReading() {
             if (!persona) { toast.error(t("toastPickPersona")); return; }
             if (concern.trim().length < 5) { toast.error(t("toastConcernMin")); return; }
             if (needsUnlock) {
-              if (!ADSENSE_APPROVED) {
+              if (!isAppWrapper() && !ADSENSE_APPROVED) {
                 toast.error(t("freeLimitReached"));
                 return;
               }
@@ -221,7 +225,7 @@ function NewReading() {
         </Button>
         {status && status.freeLeft <= 0 && (
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            {!ADSENSE_APPROVED
+            {!isAppWrapper() && !ADSENSE_APPROVED
               ? t("freeLimitReached")
               : unlock
                 ? t("unlockOpened")
@@ -251,6 +255,45 @@ function NewReading() {
               {(status?.adOpensLeft ?? 0) > 0 && (
                 <Button variant={AD_ONLY_MODE ? "default" : "outline"} onClick={() => { setGateOpen(false); setAdOpen(true); }}>
                   {t(isAppWrapper() ? "gateAd" : "gateWeb", { n: status?.adOpensLeft ?? 0 })}
+                </Button>
+              )}
+              {isAppWrapper() && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const iap = await requestNativeIapPurchase(IAP_PRODUCTS.DAY_PASS);
+                    if (!iap.ok) {
+                      setBusy(false);
+                      if (iap.cancelled) toast.info(t("iapCancelled"));
+                      else toast.error(t("iapError"));
+                      return;
+                    }
+                    try {
+                      const dayToken = localStorage.getItem("teacup-guest-day") ?? undefined;
+                      const verified = await grantGuestIapPurchase({
+                        data: {
+                          productId: IAP_PRODUCTS.DAY_PASS,
+                          purchaseToken: iap.purchaseToken,
+                          orderId: iap.orderId,
+                          dayToken,
+                        },
+                      });
+                      if (verified.dayToken) localStorage.setItem("teacup-guest-day", verified.dayToken);
+                      localStorage.setItem("teacup-day-pass", kstDayKey());
+                      setStatus({ freeLeft: 9, adOpensLeft: 0 });
+                      setGateOpen(false);
+                      setBusy(false);
+                      toast.success(t("iapSuccessDayPass"));
+                      if (persona && concern.trim().length >= 5) goDraw();
+                    } catch {
+                      setBusy(false);
+                      toast.error(t("iapError"));
+                    }
+                  }}
+                >
+                  {t("iapDayPassBtn")}
                 </Button>
               )}
               <Button variant="ghost" onClick={() => setGateOpen(false)}>{t("gateLater")}</Button>

@@ -2,8 +2,50 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AD_ONLY_MODE } from "@/lib/access";
+import { AD_ONLY_MODE, type IapProductId } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
+
+export type NativeIapResult =
+  | { ok: true; productId: IapProductId; purchaseToken: string; orderId?: string }
+  | { ok: false; cancelled?: boolean; message?: string };
+
+/** 앱 웹뷰로 구글 플레이 인앱결제 요청 후 결과를 기다린다 */
+export function requestNativeIapPurchase(productId: IapProductId): Promise<NativeIapResult> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || !window.ReactNativeWebView) {
+      resolve({ ok: false, message: "APP_ONLY" });
+      return;
+    }
+    let settled = false;
+    const finish = (res: NativeIapResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      window.removeEventListener("message", handleMsg);
+      resolve(res);
+    };
+    const handleMsg = (e: MessageEvent) => {
+      try {
+        const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+        if (data?.type === "IAP_DONE" && data?.productId === productId && data?.purchaseToken) {
+          finish({
+            ok: true,
+            productId,
+            purchaseToken: String(data.purchaseToken),
+            ...(data.orderId ? { orderId: String(data.orderId) } : {}),
+          });
+        } else if (data?.type === "IAP_CANCELLED") {
+          finish({ ok: false, cancelled: true });
+        } else if (data?.type === "IAP_ERROR") {
+          finish({ ok: false, message: typeof data.message === "string" ? data.message : "IAP_ERROR" });
+        }
+      } catch { /* ignore non-JSON messages */ }
+    };
+    const timer = setTimeout(() => finish({ ok: false, message: "IAP_TIMEOUT" }), 120_000);
+    window.addEventListener("message", handleMsg);
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "BUY_IAP", productId }));
+  });
+}
 
 declare global {
   interface Window {

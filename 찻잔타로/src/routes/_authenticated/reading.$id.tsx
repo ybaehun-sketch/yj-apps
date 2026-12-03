@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { RewardedAdDialog, isAppWrapper } from "@/components/MockAds";
+import { RewardedAdDialog, isAppWrapper, requestNativeIapPurchase } from "@/components/MockAds";
 import { CheckoutDialog, type Product } from "@/components/CheckoutDialog";
 import { PACKS } from "@/lib/products";
 import {
@@ -19,7 +19,17 @@ import {
   turnsLeft,
 } from "@/lib/membership";
 import { toast } from "sonner";
-import { AD_ONLY_MODE, ADSENSE_APPROVED, adsLeftToday, isAdminEmail, recordAdWatched } from "@/lib/access";
+import {
+  AD_ONLY_MODE,
+  ADSENSE_APPROVED,
+  DAY_PASS_MAX_TURNS,
+  IAP_EXTEND_TURNS,
+  IAP_PRODUCTS,
+  adsLeftToday,
+  isAdminEmail,
+  kstDayKey,
+  recordAdWatched,
+} from "@/lib/access";
 import { sfx } from "@/lib/sound";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -27,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CardFace, PersonaAvatar } from "@/components/TarotCardView";
 import { PERSONAS, POSITIONS, cardById, encodeLuckyCardToken, parsePrescription, type DrawnCard, type PersonaId, type PrescriptionLucky } from "@/lib/tarot";
-import { grantGuestAdTurn, makeGuestPrescription, makePrescription, sendGuestMessage, sendMessage } from "@/lib/tarot.functions";
+import { grantGuestAdTurn, grantGuestIapPurchase, makeGuestPrescription, makePrescription, sendGuestMessage, sendMessage } from "@/lib/tarot.functions";
 import { useI18n, usePersonaText } from "@/lib/i18n";
 import { cardText } from "@/lib/tarot-i18n";
 
@@ -116,6 +126,11 @@ function Chat({ id }: { id: string }) {
     if (typeof window === "undefined") return false;
     return localStorage.getItem(`teacup-rx-lucky-${id}`) === "1";
   });
+  const [dayPass, setDayPass] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean((data as { dayPass?: boolean }).dayPass) || localStorage.getItem("teacup-day-pass") === kstDayKey();
+  });
+  const [iapBusy, setIapBusy] = useState(false);
   const canShowLuckyAd = isAppWrapper() || ADSENSE_APPROVED;
   const parsedRx = parsePrescription(prescription);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -137,12 +152,63 @@ function Chat({ id }: { id: string }) {
     supabase.auth.getUser().then(({ data }) => setAdmin(isAdminEmail(data.user?.email)));
   }, []);
   const openAd = () => {
-    if (!admin && adsLeftToday() <= 0) {
+    if (!admin && adsLeftToday(isAppWrapper()) <= 0) {
       toast.error(t(isAppWrapper() ? "rxAdLimit" : "rxWebLimit"));
       return;
     }
     setAdOpen(true);
   };
+
+  async function handleIap(productId: typeof IAP_PRODUCTS.EXTEND_20 | typeof IAP_PRODUCTS.DAY_PASS) {
+    if (iapBusy || !data.isGuest) return;
+    setIapBusy(true);
+    const iap = await requestNativeIapPurchase(productId);
+    if (!iap.ok) {
+      setIapBusy(false);
+      if (iap.cancelled) toast.info(t("iapCancelled"));
+      else toast.error(t("iapError"));
+      return;
+    }
+    try {
+      const dayToken = localStorage.getItem("teacup-guest-day") ?? undefined;
+      const verified = await grantGuestIapPurchase({
+        data: {
+          productId,
+          purchaseToken: iap.purchaseToken,
+          orderId: iap.orderId,
+          dayToken,
+          turnToken: data.turnToken,
+        },
+      });
+      if (verified.dayToken) localStorage.setItem("teacup-guest-day", verified.dayToken);
+      const nextTurnToken = verified.turnToken ?? data.turnToken;
+      localStorage.setItem(
+        guestStorageKey(id),
+        JSON.stringify({ reading, messages, turnToken: nextTurnToken, dayPass: productId === IAP_PRODUCTS.DAY_PASS ? true : dayPass }),
+      );
+      qc.setQueryData(readingQuery(id).queryKey, (old) =>
+        old ? { ...old, turnToken: nextTurnToken } : old,
+      );
+
+      // 990원 연장권·1,900원 종일 패스 모두 행운 카드 광고 없이 열기 + 대화 추가
+      setLuckyUnlocked(true);
+      localStorage.setItem(`teacup-rx-lucky-${id}`, "1");
+      if (productId === IAP_PRODUCTS.EXTEND_20) {
+        addExtraTurns(id, IAP_EXTEND_TURNS, userTurns);
+        refreshLimits();
+        toast.success(t("iapSuccessExtend"));
+      } else {
+        localStorage.setItem("teacup-day-pass", kstDayKey());
+        setDayPass(true);
+        refreshLimits();
+        toast.success(t("iapSuccessDayPass"));
+      }
+    } catch {
+      toast.error(t("iapError"));
+    } finally {
+      setIapBusy(false);
+    }
+  }
   function refreshLimits() {
     const s = getMembership();
     setPremium(s.premium);
@@ -162,7 +228,7 @@ function Chat({ id }: { id: string }) {
   }, [id]);
   const [buyLeaf, setBuyLeaf] = useState<Product | null>(null);
   const userTurns = messages.filter((m) => m.role === "user").length;
-  const left = turnsLeft(userTurns, extra);
+  const left = dayPass ? Math.max(0, DAY_PASS_MAX_TURNS + extra - userTurns) : turnsLeft(userTurns, extra);
   // 찻잎이 있으면 막지 않고, 보낼 때 자동으로 1개 우려 대화를 이어간다 (단, 광고 전용/애드센스 심사 중에는 무료 한도 후 잠금)
   const locked = left <= 0 && (AD_ONLY_MODE || !ADSENSE_APPROVED || leaves < 1) && !pending;
 
@@ -294,7 +360,7 @@ function Chat({ id }: { id: string }) {
   }
 
   function finish() {
-    if (canShowLuckyAd && !luckyUnlocked) {
+    if (canShowLuckyAd && !luckyUnlocked && !dayPass) {
       setRxAdOpen(true);
       void ensurePrescription();
       return;
@@ -371,7 +437,7 @@ function Chat({ id }: { id: string }) {
         <p className="mb-1 text-center text-xs text-muted-foreground">{t("turnsLeftMsg", { n: left })}</p>
       )}
       {locked ? (
-        !ADSENSE_APPROVED ? (
+        !isAppWrapper() && !ADSENSE_APPROVED ? (
           <div className="mb-3 space-y-2 rounded-2xl border bg-card p-4 text-center shadow-warm">
             <p className="text-sm font-medium text-muted-foreground">{t("freeLimitReached")}</p>
             <Button size="sm" onClick={finish}>{t("finishReading")}</Button>
@@ -381,13 +447,29 @@ function Chat({ id }: { id: string }) {
           <p className="font-serif font-bold">{t("outOfTeaTitle")}</p>
           <p className="text-xs text-muted-foreground">{t("outOfTeaDesc")}</p>
           <div className="grid gap-2 pt-1">
-            <Button variant={AD_ONLY_MODE ? "default" : "outline"} onClick={openAd}>
+            {isAppWrapper() && (
+              <>
+                <Button disabled={iapBusy} onClick={() => void handleIap(IAP_PRODUCTS.EXTEND_20)}>
+                  {iapBusy ? t("iapBusy") : t("iapExtendBtn")}
+                </Button>
+                {!dayPass && (
+                  <Button variant="secondary" disabled={iapBusy} onClick={() => void handleIap(IAP_PRODUCTS.DAY_PASS)}>
+                    {iapBusy ? t("iapBusy") : t("iapDayPassBtn")}
+                  </Button>
+                )}
+                {!dayPass && <p className="text-[11px] text-muted-foreground">{t("iapDayPassSub")}</p>}
+              </>
+            )}
+            <Button variant={AD_ONLY_MODE && !isAppWrapper() ? "default" : "outline"} onClick={openAd}>
               {t(isAppWrapper() ? "watchAdMoreTurns" : "watchWebMoreTurns", { n: AD_TURNS })}
             </Button>
             {!AD_ONLY_MODE && (
               <Button onClick={() => setBuyLeaf(PACKS[0] ?? null)}>
                 {t("useLeafMoreTurns", { n: LEAF_TURNS })}
               </Button>
+            )}
+            {isAppWrapper() && (
+              <Button size="sm" variant="ghost" onClick={finish}>{t("finishReading")}</Button>
             )}
           </div>
         </div>
@@ -428,10 +510,10 @@ function Chat({ id }: { id: string }) {
         open={adOpen}
         onOpenChange={setAdOpen}
         onReward={async () => {
-          recordAdWatched();
+          recordAdWatched(isAppWrapper());
           let ok = false;
           if (data.isGuest) {
-            const res = await grantGuestAdTurn({ data: { turnToken: data.turnToken } }).catch(() => null);
+            const res = await grantGuestAdTurn({ data: { turnToken: data.turnToken, isApp: isAppWrapper() } }).catch(() => null);
             if (res?.ok) {
               ok = true;
               addExtraTurns(id, AD_TURNS, userTurns);
