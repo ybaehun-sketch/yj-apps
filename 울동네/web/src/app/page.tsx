@@ -1,8 +1,15 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AdSenseSlot } from '@/components/AdSenseSlot';
 import { AppInstallBanner } from '@/components/AppInstallBanner';
 import { DeadlineBadge } from '@/components/DeadlineBadge';
 import { fetchPublishedBlogPosts } from '@/lib/supabase';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/'
+  }
+};
 
 const CATEGORIES = [
   '전체',

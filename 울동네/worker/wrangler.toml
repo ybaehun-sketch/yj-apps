@@ -2,10 +2,10 @@ name = "uldongne-patrol-worker"
 main = "src/index.ts"
 compatibility_date = "2025-02-14"
 
-# [triggers]
-# 정기 전체 순찰은 GitHub Actions(.github/workflows/uldongne-reserve-patrol.yml)로 통합 이전됨.
-# (Cloudflare Worker는 관리자 화면 수동 재점검 등 HTTP 요청 용도로만 유지)
-# crons = ["0 20 * * 1-5", "0 3 * * 1-5", "0 9 * * 1-5"]
+# 정기 전체 순찰은 로컬 컴퓨터(Windows 작업 스케줄러)로 이전됨.
+# (Cloudflare Worker는 관리자 화면 수동 재점검 등 HTTP 요청 용도로만 유지; 빈 배열로 명시해야 배포 시 기존 예약이 남지 않음)
+[triggers]
+crons = []
 
 [vars]
 GEMINI_SCAN_MODEL = "gemini-3.5-flash-lite"

@@ -53,6 +53,21 @@ export interface CrawlTarget {
   last_checked_at: string | null;
 }
 
+export interface CrawlTargetCandidate {
+  id: string;
+  region_sido: string;
+  region_sigungu: string;
+  region_code: string;
+  org_name: string;
+  source_type: 'WEB_BOARD' | 'FAMILYNET';
+  target_url: string;
+  sample_titles: string[];
+  benefit_score: number;
+  status: 'pending' | 'approved' | 'rejected';
+  already_registered?: boolean;
+  discovered_at: string;
+}
+
 export interface PatrolBriefingTargetItem {
   org_name: string;
   region_sido: string;

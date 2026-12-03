@@ -4,7 +4,10 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: '개인정보처리방침 | 울동네',
   description:
-    '울동네 웹 매거진 및 모바일 앱의 개인정보 처리 기준, 푸시 알림, 쿠키 및 광고 관련 안내입니다.'
+    '울동네 웹 매거진 및 모바일 앱의 개인정보 처리 기준, 푸시 알림, 쿠키 및 광고 관련 안내입니다.',
+  alternates: {
+    canonical: '/privacy'
+  }
 };
 
 export default function PrivacyPage() {

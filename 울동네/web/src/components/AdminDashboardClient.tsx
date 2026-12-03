@@ -3,8 +3,56 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CrawlTarget, PatrolBriefing, WelfarePost } from '@/lib/types';
 import { AppPublishCalendarModal } from './AppPublishCalendarModal';
+import { CandidateReviewModal } from './CandidateReviewModal';
 import { PatrolBriefingModal } from './PatrolBriefingModal';
 import { PatrolStatusModal, type PatrolFilterTab } from './PatrolStatusModal';
+
+const SHORT_SIDO_MAP: Record<string, string> = {
+  서울특별시: '서울',
+  부산광역시: '부산',
+  대구광역시: '대구',
+  인천광역시: '인천',
+  광주광역시: '광주',
+  대전광역시: '대전',
+  울산광역시: '울산',
+  세종특별자치시: '세종',
+  경기도: '경기',
+  강원특별자치도: '강원',
+  강원도: '강원',
+  충청북도: '충북',
+  충청남도: '충남',
+  전북특별자치도: '전북',
+  전라북도: '전북',
+  전라남도: '전남',
+  경상북도: '경북',
+  경상남도: '경남',
+  제주특별자치도: '제주',
+  제주도: '제주'
+};
+
+function formatRegionLabel(regionSido?: string | null, regionSigungu?: string | null): string {
+  const sido = (regionSido ?? '').trim();
+  const sigungu = (regionSigungu ?? '').trim();
+  if (!sigungu) return sido || '전국';
+  if (!sido || sido === '전국' || sigungu === '전체' || sigungu.includes('전국')) {
+    return sigungu;
+  }
+  const shortSido = SHORT_SIDO_MAP[sido] ?? sido;
+  if (sigungu.startsWith(shortSido)) return sigungu;
+  return `${shortSido} ${sigungu}`;
+}
+
+function formatKstPublishedLabel(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  const mm = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(kst.getUTCDate()).padStart(2, '0');
+  const hh = String(kst.getUTCHours()).padStart(2, '0');
+  const min = String(kst.getUTCMinutes()).padStart(2, '0');
+  return `${mm}.${dd} ${hh}:${min} 발행`;
+}
 
 interface AdminDashboardClientProps {
   initialAuthenticated: boolean;
@@ -37,6 +85,7 @@ export function AdminDashboardClient({
   const [toast, setToast] = useState<string>('');
   const [patrolModalOpen, setPatrolModalOpen] = useState(false);
   const [briefingModalOpen, setBriefingModalOpen] = useState(false);
+  const [candidateModalOpen, setCandidateModalOpen] = useState(false);
   const [patrolModalTab, setPatrolModalTab] = useState<PatrolFilterTab>('all');
   const [patrolModalRegion, setPatrolModalRegion] = useState<string>('ALL');
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
@@ -477,6 +526,13 @@ export function AdminDashboardClient({
             >
               순찰지역 테이블 보기 ({targets.length}곳)
             </button>
+            <button
+              type="button"
+              onClick={() => setCandidateModalOpen(true)}
+              className="rounded-lg border border-[#d7aefb] bg-[#faf5ff] px-3.5 py-1.5 text-xs font-semibold text-[#7627bb] hover:bg-[#f3e8fd]"
+            >
+              자동수집 후보 검수
+            </button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -539,7 +595,7 @@ export function AdminDashboardClient({
                   .map((t) => (
                     <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        {t.org_name} ({t.region_sigungu}) - 실패 {t.fail_count}회
+                        {t.org_name} ({formatRegionLabel(t.region_sido, t.region_sigungu)}) - 실패 {t.fail_count}회
                         {t.last_item_title?.startsWith('[주소 점검 필요]') ? (
                           <span className="ml-2 rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-[#c5221f]">
                             {t.last_item_title}
@@ -607,7 +663,7 @@ export function AdminDashboardClient({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded bg-[#e8f0fe] px-2 py-0.5 font-semibold text-[#1a73e8]">
-                        {post.region_sigungu}
+                        {formatRegionLabel(post.region_sido, post.region_sigungu)}
                       </span>
                       <span className="rounded bg-[#f1f3f4] px-2 py-0.5 text-[#202124]">
                         {post.category}
@@ -820,7 +876,7 @@ export function AdminDashboardClient({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#5f6368]">
                         <span className="rounded bg-[#fef7e0] px-2 py-0.5 font-medium text-[#b06000]">
-                          {post.region_sigungu}
+                          {formatRegionLabel(post.region_sido, post.region_sigungu)}
                         </span>
                         <span>{post.category}</span>
                         <span className="font-semibold text-[#b06000]">확신도 {post.ai_confidence}점</span>
@@ -928,11 +984,19 @@ export function AdminDashboardClient({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#5f6368]">
                         <span className="rounded bg-[#e8f0fe] px-2 py-0.5 font-medium text-[#1a73e8]">
-                          {post.region_sigungu}
+                          {formatRegionLabel(post.region_sido, post.region_sigungu)}
                         </span>
                         <span>{post.category}</span>
                         <span>확신도 {post.ai_confidence}점</span>
                         <span>· {post.org_name}</span>
+                        {(() => {
+                          const label = formatKstPublishedLabel(
+                            post.app_published_at || post.published_at || post.created_at
+                          );
+                          return label ? (
+                            <span className="text-[#80868b]">· {label}</span>
+                          ) : null;
+                        })()}
                       </div>
                       <button
                         type="button"
@@ -993,6 +1057,22 @@ export function AdminDashboardClient({
         open={briefingModalOpen}
         briefings={initialBriefings}
         onClose={() => setBriefingModalOpen(false)}
+      />
+
+      <CandidateReviewModal
+        open={candidateModalOpen}
+        onClose={() => setCandidateModalOpen(false)}
+        onApprovedTargets={(added) => {
+          if (added && added.length > 0) {
+            setTargets((prev) => [...prev, ...added]);
+          }
+        }}
+        onRevertedTargetIds={(removedIds) => {
+          if (removedIds && removedIds.length > 0) {
+            const removeSet = new Set(removedIds);
+            setTargets((prev) => prev.filter((t) => !removeSet.has(t.id)));
+          }
+        }}
       />
 
       <AppPublishCalendarModal

@@ -731,13 +731,14 @@ export async function runPatrol(
         ? errMessage.slice(0, 120)
         : '[예비순찰대 필요] 본순찰대 접속 실패 (보안·응답 지연)';
       const nextFailCount = (target.fail_count ?? 0) + 1;
-      const nextStatus = isInvalidBoard
-        ? 'error'
-        : mode === 'recovery'
-          ? target.status
-          : nextFailCount >= 3
-            ? 'error'
-            : 'active';
+      const nextStatus =
+        isInvalidBoard || target.status === 'error'
+          ? 'error'
+          : mode === 'recovery'
+            ? target.status
+            : nextFailCount >= 3
+              ? 'error'
+              : 'active';
       console.error(`[${target.org_name}] 순찰 실패 (${nextFailCount}/3):`, err);
 
       await updateCrawlTargetState(env, target.id, {

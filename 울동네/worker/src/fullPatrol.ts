@@ -226,7 +226,8 @@ async function main(): Promise<void> {
             const reason = res.errorReason ?? '접속 실패';
             const isInvalidBoard = reason.startsWith('[주소 점검 필요]');
             const nextFailCount = (target.fail_count ?? 0) + 1;
-            const nextStatus = isInvalidBoard || nextFailCount >= 3 ? 'error' : 'active';
+            const nextStatus =
+              target.status === 'error' || isInvalidBoard || nextFailCount >= 3 ? 'error' : 'active';
             await updateCrawlTargetState(env, target.id, {
               last_item_title: reason.slice(0, 120),
               fail_count: nextFailCount,

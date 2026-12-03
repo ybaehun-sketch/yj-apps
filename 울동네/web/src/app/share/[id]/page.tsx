@@ -19,12 +19,17 @@ export async function generateMetadata({
   }
 
   const summary = post.app_summary_3lines.replace(/\r?\n/g, ' · ').slice(0, 110);
+  const canonicalPath = `/share/${post.id}`;
   return {
     title: `${post.app_title} | 울동네`,
     description: summary,
+    alternates: {
+      canonical: canonicalPath
+    },
     openGraph: {
       title: post.app_title,
       description: `우리 동네 복지 혜택 알림 · ${summary}`,
+      url: `https://wooldongne.com${canonicalPath}`,
       type: 'article'
     }
   };

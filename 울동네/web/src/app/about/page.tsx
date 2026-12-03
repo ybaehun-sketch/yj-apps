@@ -4,7 +4,10 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: '서비스 소개 | 울동네',
   description:
-    '울동네는 중앙 정부와 전국 지자체의 지원금·복지·생활 혜택 공고를 누구나 이해하기 쉽게 정리해 드리는 민간 생활정보 큐레이션 매거진입니다.'
+    '울동네는 중앙 정부와 전국 지자체의 지원금·복지·생활 혜택 공고를 누구나 이해하기 쉽게 정리해 드리는 민간 생활정보 큐레이션 매거진입니다.',
+  alternates: {
+    canonical: '/about'
+  }
 };
 
 export default function AboutPage() {

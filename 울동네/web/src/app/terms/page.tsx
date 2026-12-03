@@ -3,7 +3,10 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: '이용약관 | 울동네',
-  description: '울동네 생활·복지·지원금 큐레이션 웹 매거진 및 모바일 앱 이용약관 및 면책 안내입니다.'
+  description: '울동네 생활·복지·지원금 큐레이션 웹 매거진 및 모바일 앱 이용약관 및 면책 안내입니다.',
+  alternates: {
+    canonical: '/terms'
+  }
 };
 
 export default function TermsPage() {

@@ -1,18 +1,56 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppInstallBanner } from '@/components/AppInstallBanner';
 import { ApplicationChecklist } from '@/components/ApplicationChecklist';
 import { DeadlineBadge } from '@/components/DeadlineBadge';
-import { CopyLinkButton, ShareButton } from '@/components/ShareButton';
+import { ShareButton } from '@/components/ShareButton';
 import { SourceLinkWithInterstitial } from '@/components/SourceLinkWithInterstitial';
 import { fetchPublishedPostById, fetchRelatedPublishedPosts } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata({
+  params
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const post = await fetchPublishedPostById(id);
+  const fallbackCanonical = `/posts/${encodeURIComponent(id)}`;
+
+  if (!post) {
+    return {
+      title: '울동네 - 우리 동네 생활·복지·지원금 매거진',
+      alternates: {
+        canonical: fallbackCanonical
+      }
+    };
+  }
+
+  const displayTitle = post.blog_title || post.app_title;
+  const summary = (post.app_summary_3lines || '').replace(/\r?\n/g, ' · ').slice(0, 140);
+  const canonicalPath = `/posts/${post.id}`;
+
+  return {
+    title: `${displayTitle} | 울동네`,
+    description: summary || undefined,
+    alternates: {
+      canonical: canonicalPath
+    },
+    openGraph: {
+      title: displayTitle,
+      description: summary || undefined,
+      url: `https://wooldongne.com${canonicalPath}`,
+      type: 'article'
+    }
+  };
+}
+
 function splitReadableSentences(text: string): string[] {
-  // 마침표/물음표/느낌표 뒤 공백에서 문장을 분리해 어르신도 읽기 편한 호흡으로 줄바꿈
+  // 마침표/물음표/느낌표 뒤(띄어쓰기 누락 포함)에서 문장을 분리해 어르신도 읽기 편한 호흡으로 줄바꿈
   const parts = text
-    .split(/(?<=[다요죠니습까][.!?])\s+|(?<=[!?])\s+/)
+    .split(/(?<=[다요죠니습까세네군][.!?])\s*|(?<=[!?])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
   return parts.length > 0 ? parts : [text];
@@ -193,8 +231,7 @@ export default async function PostDetailPage({
         </p>
         <div className="mt-5 flex flex-col gap-3">
           <SourceLinkWithInterstitial sourceUrl={post.source_url} />
-          <div className="flex flex-wrap justify-end gap-2">
-            <CopyLinkButton />
+          <div className="flex flex-wrap justify-end">
             <ShareButton title={displayTitle} variant="button" />
           </div>
         </div>

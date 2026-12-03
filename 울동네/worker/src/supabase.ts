@@ -10,8 +10,8 @@ function getHeaders(env: Env): HeadersInit {
 }
 
 /**
- * status = 'active' 이고 last_checked_at 이 가장 오래된 타겟 N개 조회
- * (이어달리기 회차에서는 roundStartedAt 이전에 점검된 타겟만 조회)
+ * status = 'active' 또는 'error' 이고 last_checked_at 이 가장 오래된 타겟 N개 조회
+ * (정기·수동 순찰 시 오류로 멈춘 곳도 함께 재점검해 정상 확인 시 자동 복구되도록 포함, 일시정지 'paused' 제외)
  */
 export async function fetchOldestActiveTargets(
   env: Env,
@@ -27,7 +27,7 @@ export async function fetchOldestActiveTargets(
     : '';
   const url =
     `${env.SUPABASE_URL}/rest/v1/uldongne_crawl_targets` +
-    `?status=eq.active${roundFilter}${sigunguFilter}&order=last_checked_at.asc.nullsfirst&limit=${limit}`;
+    `?status=in.(active,error)${roundFilter}${sigunguFilter}&order=last_checked_at.asc.nullsfirst&limit=${limit}`;
 
   const res = await fetch(url, { headers: getHeaders(env) });
   if (!res.ok) {
@@ -277,7 +277,14 @@ export async function insertWelfarePost(env: Env, post: WelfarePostInsert): Prom
   });
 
   if (!res.ok) {
-    throw new Error(`Supabase insertWelfarePost failed: ${res.status} ${await res.text()}`);
+    if (res.status === 409) {
+      return;
+    }
+    const text = await res.text();
+    if (text.includes('23505') || text.includes('duplicate key')) {
+      return;
+    }
+    throw new Error(`Supabase insertWelfarePost failed: ${res.status} ${text}`);
   }
 }
 
