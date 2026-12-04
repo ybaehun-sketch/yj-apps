@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, Platform, StyleSheet, ToastAndroid, View } from 'react-native';
+import React, { Component, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
@@ -18,6 +18,28 @@ const INTERNAL_HOSTS = new Set([
 const NativeWebView = WebView as unknown as React.ComponentType<
   WebViewProps & { ref?: React.Ref<WebView> }
 >;
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.fallbackWrap}>
+          <Text style={styles.fallbackTitle}>화면을 불러오는 중 문제가 발생했습니다.</Text>
+          <Pressable style={styles.fallbackBtn} onPress={() => this.setState({ hasError: false })}>
+            <Text style={styles.fallbackBtnText}>다시 열기</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const webViewRef = useRef<WebView>(null);
@@ -84,10 +106,20 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    mobileAds()
-      .initialize()
-      .then(() => loadRewardedAd())
-      .catch(() => {});
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      mobileAds()
+        .initialize()
+        .then(() => {
+          if (!cancelled) loadRewardedAd();
+        })
+        .catch(() => {});
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [loadRewardedAd]);
 
   useEffect(() => {
@@ -162,27 +194,29 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <StatusBar style="light" />
-        <View style={styles.webviewWrap}>
-          <NativeWebView
-            ref={webViewRef}
-            source={{ uri: WEB_URL }}
-            style={styles.webview}
-            javaScriptEnabled
-            domStorageEnabled
-            sharedCookiesEnabled
-            thirdPartyCookiesEnabled
-            mediaPlaybackRequiresUserAction={false}
-            allowsInlineMediaPlayback
-            onMessage={onMessage}
-            onNavigationStateChange={(nav: WebViewNavigation) => setCanGoBack(nav.canGoBack)}
-            onShouldStartLoadWithRequest={onShouldStartLoad}
-          />
-        </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+    <AppErrorBoundary>
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+          <StatusBar style="light" />
+          <View style={styles.webviewWrap}>
+            <NativeWebView
+              ref={webViewRef}
+              source={{ uri: WEB_URL }}
+              style={styles.webview}
+              javaScriptEnabled
+              domStorageEnabled
+              sharedCookiesEnabled
+              thirdPartyCookiesEnabled
+              mediaPlaybackRequiresUserAction={false}
+              allowsInlineMediaPlayback
+              onMessage={onMessage}
+              onNavigationStateChange={(nav: WebViewNavigation) => setCanGoBack(nav.canGoBack)}
+              onShouldStartLoadWithRequest={onShouldStartLoad}
+            />
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 
@@ -197,5 +231,29 @@ const styles = StyleSheet.create({
   webview: {
     flex: 1,
     backgroundColor: '#14102b',
+  },
+  fallbackWrap: {
+    flex: 1,
+    backgroundColor: '#14102b',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  fallbackTitle: {
+    fontSize: 16,
+    color: '#f5f0ff',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  fallbackBtn: {
+    backgroundColor: '#7c5cff',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  fallbackBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
