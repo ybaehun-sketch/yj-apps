@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "꿈소반",
+    "slug": "dreamsoban-mobile",
+    "owner": "yoobh",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "newArchEnabled": false,
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#14102b"
+    },
+    "android": {
+      "package": "app.yjstudio.dreamsoban",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#14102b"
+      }
+    },
+    "extra": {
+      "webBaseUrl": "https://dreamsoban.app/?app=1",
+      "admobAppId": "ca-app-pub-1356528417680958~4054276449",
+      "admobRewardedUnitId": "ca-app-pub-1356528417680958/6544708419",
+      "eas": {
+        "projectId": "1b3b3ad5-ff1a-4d32-8404-ae596869d574"
+      }
+    },
+    "plugins": [
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-1356528417680958~4054276449",
+          "iosAppId": "ca-app-pub-3940256099942544~1458242517"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "extraProguardRules": "-keep class com.google.android.gms.ads.** { *; }\n-keep class com.google.android.gms.internal.ads.** { *; }\n-keepattributes *Annotation*\n-keepattributes Signature"
+          }
+        }
+      ]
+    ]
+  }
+}

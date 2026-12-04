@@ -1,0 +1,31 @@
+[App Name]
+DreamSoban
+
+[Short Description (76 chars)]
+100% anonymous AI dream reading! Eastern lore, psychology & lucky numbers.
+
+[Full Description]
+That strange, tangled dream you had last night? It's a message your subconscious sent you.
+DreamSoban is a 100% anonymous AI dream interpretation app that decodes your dreams through both traditional Eastern dream lore and modern psychology.
+
+■ No Sign-up · 100% Anonymous · Never Stored
+Open the app and start writing right away with zero registration. Your dream text is used only for your reading and is never stored on our servers.
+
+■ Traditional Lore + Modern Psychology
+Get 3 key symbol keywords, a concise summary, a traditional Eastern dream-lore perspective, and a modern Jungian/Freudian psychological interpretation together.
+
+■ Dream Energy Gauge & Scratch-Off Lucky Numbers
+Watch your dream energy gauge settle, then watch a short ad to scratch off metallic foil and reveal your weekly lucky Powerball numbers. Save the result card as an image or share it with friends in one tap.
+
+■ 1 Free Reading Daily · Up to 10 with Short Ads
+Your first dream reading every day is completely free, and you can unlock up to 10 readings per day by watching short ads.
+
+Start your morning with clarity and a touch of fun with DreamSoban.
+
+[Release Notes]
+<en-US>
+• Official Android release of DreamSoban
+• 100% anonymous AI dream interpretation (Traditional Eastern lore + Modern psychology)
+• Dream Energy Gauge & scratch-off lucky numbers with image save & share
+• Supports 4 languages and localized lottery formats
+</en-US>

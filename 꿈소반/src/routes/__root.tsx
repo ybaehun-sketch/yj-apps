@@ -110,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const ADSENSE_BOOT_SCRIPT = `if(!/^\\/(auth|admin|terms|privacy|about|contact)(\\/|$)/.test(location.pathname)){var s=document.createElement("script");s.async=true;s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1356528417680958";s.crossOrigin="anonymous";document.head.appendChild(s);}`;
+const ADSENSE_BOOT_SCRIPT = `if(!/[?&]app=1/.test(location.search)&&!window.ReactNativeWebView&&!/^\\/(auth|admin|terms|privacy|about|contact)(\\/|$)/.test(location.pathname)){var s=document.createElement("script");s.async=true;s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1356528417680958";s.crossOrigin="anonymous";document.head.appendChild(s);}`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (

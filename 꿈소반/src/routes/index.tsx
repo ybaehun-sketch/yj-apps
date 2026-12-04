@@ -4,7 +4,7 @@ import { guideListPathForLang, guidePathForLang, selectLocalizedGuides } from "@
 import { useGuideLang, useT, useDocMeta } from "@/lib/guide-lang-context";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { DAILY_LIMIT, getUsedToday, recordUse } from "@/lib/daily-limit";
+import { FREE_DAILY_LIMIT, MAX_DAILY_LIMIT, getUsedToday, recordUse } from "@/lib/daily-limit";
 import { toast } from "sonner";
 import { Loader2, ExternalLink, Share2, Copy, Download } from "lucide-react";
 import { toPng } from "html-to-image";
@@ -67,7 +67,7 @@ function Index() {
   const [first, setFirst] = useState<FirstReading | null>(null);
   const [gaugeOn, setGaugeOn] = useState(false);
   const [gaugeDone, setGaugeDone] = useState(false);
-  const [ad, setAd] = useState<null | "reward">(null);
+  const [ad, setAd] = useState<null | "reward" | "decode">(null);
   const [reward, setReward] = useState(false);
   const [lottoPick, setLottoPick] = useState<LottoPick>(() => pickLottoForLang(lang));
   const [lottoRevealed, setLottoRevealed] = useState(false);
@@ -76,7 +76,7 @@ function Index() {
   const [used, setUsed] = useState(0);
   useEffect(() => { setUsed(getUsedToday()); }, []);
   useEffect(() => { setLottoPick(pickLottoForLang(lang)); }, [lang]);
-  const exhausted = used >= DAILY_LIMIT;
+  const exhausted = used >= MAX_DAILY_LIMIT;
   const firstRef = useRef<HTMLDivElement>(null);
   const energyCardRef = useRef<HTMLDivElement>(null);
 
@@ -85,10 +85,8 @@ function Index() {
 
   const scrollTo = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
 
-  async function onDecode() {
-    sfx.tap();
-    if (getUsedToday() >= DAILY_LIMIT) { setUsed(DAILY_LIMIT); return; }
-    if (dream.trim().length < 5) { toast(t.toastMoreDream); return; }
+  async function executeDecode() {
+    if (getUsedToday() >= MAX_DAILY_LIMIT) { setUsed(MAX_DAILY_LIMIT); return; }
     setLoading("first");
     setFirst(null); setGaugeOn(false); setGaugeDone(false); setReward(false); setLottoRevealed(false);
     setLottoPick(pickLottoForLang(lang));
@@ -104,6 +102,18 @@ function Index() {
     } finally {
       setLoading(null);
     }
+  }
+
+  function onDecode() {
+    sfx.tap();
+    const currentUsed = getUsedToday();
+    if (currentUsed >= MAX_DAILY_LIMIT) { setUsed(MAX_DAILY_LIMIT); return; }
+    if (dream.trim().length < 5) { toast(t.toastMoreDream); return; }
+    if (currentUsed >= FREE_DAILY_LIMIT) {
+      setAd("decode");
+      return;
+    }
+    void executeDecode();
   }
 
   async function makePng() {
@@ -231,10 +241,10 @@ function Index() {
               disabled={loading === "first"}
               className="mt-3 h-14 w-full rounded-2xl bg-moon-gradient font-serif text-lg text-primary-foreground shadow-glow hover:opacity-90"
             >
-              {loading === "first" ? (<><Loader2 className="animate-spin" /> {t.decoding}</>) : t.decodeBtn}
+              {loading === "first" ? (<><Loader2 className="animate-spin" /> {t.decoding}</>) : used >= FREE_DAILY_LIMIT ? t.decodeAdBtn : t.decodeBtn}
             </Button>
           )}
-          <p className="mt-2 text-center text-xs text-muted-foreground">{t.remaining(Math.max(0, DAILY_LIMIT - used), DAILY_LIMIT)}</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">{t.remaining(Math.max(0, MAX_DAILY_LIMIT - used), MAX_DAILY_LIMIT)}</p>
           <p className="mt-1.5 text-center text-[11px] leading-relaxed text-muted-foreground/80">
             {t.disclaimerShort}
           </p>
@@ -422,9 +432,23 @@ function Index() {
         </DialogContent>
       </Dialog>
       <AdModal
-        open={ad === "reward"}
-        message={t.adLuckyMsg}
-        onDone={() => { setAd(null); setReward(true); sfx.reward(); setTimeout(() => document.getElementById("gauge")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200); }}
+        open={ad !== null}
+        message={ad === "decode" ? t.adDecodeMsg : t.adLuckyMsg}
+        onDone={() => {
+          const mode = ad;
+          setAd(null);
+          if (mode === "decode") {
+            void executeDecode();
+          } else if (mode === "reward") {
+            setReward(true);
+            sfx.reward();
+            setTimeout(() => document.getElementById("gauge")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
+          }
+        }}
+        onCancel={() => {
+          setAd(null);
+          toast(t.adCancelled);
+        }}
       />
     </div>
   );
