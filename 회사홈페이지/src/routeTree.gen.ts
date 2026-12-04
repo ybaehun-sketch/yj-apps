@@ -24,6 +24,8 @@ import { Route as DreamsobanTermsRouteImport } from './routes/dreamsoban.terms'
 import { Route as TeacuptarotAboutRouteImport } from './routes/teacuptarot.about'
 import { Route as TeacuptarotPrivacyRouteImport } from './routes/teacuptarot.privacy'
 import { Route as TeacuptarotTermsRouteImport } from './routes/teacuptarot.terms'
+import { Route as WooldongnePrivacyRouteImport } from './routes/wooldongne.privacy'
+import { Route as WooldongneTermsRouteImport } from './routes/wooldongne.terms'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,6 +102,16 @@ const TeacuptarotTermsRoute = TeacuptarotTermsRouteImport.update({
   path: '/teacuptarot/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WooldongnePrivacyRoute = WooldongnePrivacyRouteImport.update({
+  id: '/wooldongne/privacy',
+  path: '/wooldongne/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WooldongneTermsRoute = WooldongneTermsRouteImport.update({
+  id: '/wooldongne/terms',
+  path: '/wooldongne/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +129,8 @@ export interface FileRoutesByFullPath {
   '/teacuptarot/about': typeof TeacuptarotAboutRoute
   '/teacuptarot/privacy': typeof TeacuptarotPrivacyRoute
   '/teacuptarot/terms': typeof TeacuptarotTermsRoute
+  '/wooldongne/privacy': typeof WooldongnePrivacyRoute
+  '/wooldongne/terms': typeof WooldongneTermsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,6 +148,8 @@ export interface FileRoutesByTo {
   '/teacuptarot/about': typeof TeacuptarotAboutRoute
   '/teacuptarot/privacy': typeof TeacuptarotPrivacyRoute
   '/teacuptarot/terms': typeof TeacuptarotTermsRoute
+  '/wooldongne/privacy': typeof WooldongnePrivacyRoute
+  '/wooldongne/terms': typeof WooldongneTermsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,6 +168,8 @@ export interface FileRoutesById {
   '/teacuptarot/about': typeof TeacuptarotAboutRoute
   '/teacuptarot/privacy': typeof TeacuptarotPrivacyRoute
   '/teacuptarot/terms': typeof TeacuptarotTermsRoute
+  '/wooldongne/privacy': typeof WooldongnePrivacyRoute
+  '/wooldongne/terms': typeof WooldongneTermsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +189,8 @@ export interface FileRouteTypes {
     | '/teacuptarot/about'
     | '/teacuptarot/privacy'
     | '/teacuptarot/terms'
+    | '/wooldongne/privacy'
+    | '/wooldongne/terms'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,6 +208,8 @@ export interface FileRouteTypes {
     | '/teacuptarot/about'
     | '/teacuptarot/privacy'
     | '/teacuptarot/terms'
+    | '/wooldongne/privacy'
+    | '/wooldongne/terms'
   id:
     | '__root__'
     | '/'
@@ -205,6 +227,8 @@ export interface FileRouteTypes {
     | '/teacuptarot/about'
     | '/teacuptarot/privacy'
     | '/teacuptarot/terms'
+    | '/wooldongne/privacy'
+    | '/wooldongne/terms'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -223,6 +247,8 @@ export interface RootRouteChildren {
   TeacuptarotAboutRoute: typeof TeacuptarotAboutRoute
   TeacuptarotPrivacyRoute: typeof TeacuptarotPrivacyRoute
   TeacuptarotTermsRoute: typeof TeacuptarotTermsRoute
+  WooldongnePrivacyRoute: typeof WooldongnePrivacyRoute
+  WooldongneTermsRoute: typeof WooldongneTermsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -332,6 +358,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeacuptarotTermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wooldongne/privacy': {
+      id: '/wooldongne/privacy'
+      path: '/wooldongne/privacy'
+      fullPath: '/wooldongne/privacy'
+      preLoaderRoute: typeof WooldongnePrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wooldongne/terms': {
+      id: '/wooldongne/terms'
+      path: '/wooldongne/terms'
+      fullPath: '/wooldongne/terms'
+      preLoaderRoute: typeof WooldongneTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -351,6 +391,8 @@ const rootRouteChildren: RootRouteChildren = {
   TeacuptarotAboutRoute: TeacuptarotAboutRoute,
   TeacuptarotPrivacyRoute: TeacuptarotPrivacyRoute,
   TeacuptarotTermsRoute: TeacuptarotTermsRoute,
+  WooldongnePrivacyRoute: WooldongnePrivacyRoute,
+  WooldongneTermsRoute: WooldongneTermsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

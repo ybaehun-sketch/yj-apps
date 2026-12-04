@@ -53,6 +53,7 @@ export interface TranslationBundle {
       tarot: { tag: string; name: string; desc: string };
       dream: { tag: string; name: string; desc: string };
       bamboo: { tag: string; name: string; desc: string };
+      uldongne: { tag: string; name: string; desc: string };
     };
   };
   contact: {
@@ -261,6 +262,11 @@ export const translations: Record<Language, TranslationBundle> = {
           tag: "Community",
           name: "대나무숲 속풀이",
           desc: "Anonymous Venting Space — 솔직한 마음을 익명으로 털어놓고 위로받는 공간.",
+        },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "울동네",
+          desc: "우리 동네 복지·생활혜택 큐레이션 — 로그인 없이 10초 만에 내 지역 맞춤 지원금과 소식을 받아보는 서비스.",
         },
       },
     },
@@ -643,6 +649,11 @@ export const translations: Record<Language, TranslationBundle> = {
           name: "Bamboo Forest",
           desc: "Anonymous Venting Space — A safe, anonymous space to share honest feelings and find comfort.",
         },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "Wooldongne",
+          desc: "Local Welfare & Benefits Curation — Discover personalized local grants and community benefits in 10 seconds with no sign-up.",
+        },
       },
     },
     contact: {
@@ -1021,6 +1032,11 @@ export const translations: Record<Language, TranslationBundle> = {
           tag: "Community",
           name: "竹林の本音",
           desc: "Anonymous Venting Space — 素直な気持ちを匿名で打ち明け、心を軽くできる安心のコミュニティ。",
+        },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "ウルドンネ（わが町福祉）",
+          desc: "地域密着の福祉・生活支援キュレーション — ログイン不要で10秒、お住まいの地域の給付金・生活情報を届けるサービス。",
         },
       },
     },

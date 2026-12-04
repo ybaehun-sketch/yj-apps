@@ -66,6 +66,11 @@ export const extraTranslations: Record<"zh-TW" | "fr" | "de" | "es", Translation
           name: "竹林心事",
           desc: "Anonymous Venting Space — 讓您安心匿名傾訴真實心聲、獲得療癒的溫暖空間。",
         },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "我們社區（Wooldongne）",
+          desc: "在地福利與生活補助精選 — 免登入 10 秒即可掌握所在地區的補助方案與生活資訊。",
+        },
       },
     },
     contact: {
@@ -439,6 +444,11 @@ export const extraTranslations: Record<"zh-TW" | "fr" | "de" | "es", Translation
           tag: "Community",
           name: "Bamboo Forest",
           desc: "Anonymous Venting Space — Un espace bienveillant et anonyme pour exprimer librement ses émotions et trouver du soutien.",
+        },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "Wooldongne",
+          desc: "Curation d'aides locales — Découvrez en 10 secondes et sans inscription les aides et avantages de votre commune.",
         },
       },
     },
@@ -814,6 +824,11 @@ export const extraTranslations: Record<"zh-TW" | "fr" | "de" | "es", Translation
           name: "Bamboo Forest",
           desc: "Anonymous Venting Space — Ein geschützter, anonymer Raum, um sich ehrlich auszusprechen und Trost zu finden.",
         },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "Wooldongne",
+          desc: "Lokale Förder- & Sozialinfos — Entdecken Sie in 10 Sekunden ohne Anmeldung passende Zuschüsse und Vorteile vor Ort.",
+        },
       },
     },
     contact: {
@@ -1187,6 +1202,11 @@ export const extraTranslations: Record<"zh-TW" | "fr" | "de" | "es", Translation
           tag: "Community",
           name: "Bamboo Forest",
           desc: "Anonymous Venting Space — Un espacio anónimo y seguro para desahogarte con sinceridad y encontrar apoyo.",
+        },
+        uldongne: {
+          tag: "Local & Welfare",
+          name: "Wooldongne",
+          desc: "Curación de ayudas locales — Descubre en 10 segundos y sin registro subvenciones y beneficios de tu localidad.",
         },
       },
     },

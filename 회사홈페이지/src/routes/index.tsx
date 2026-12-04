@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, ChevronDown, Menu, Sparkles, X, ListChecks, Moon, Coffee, Trees, GraduationCap } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu, Sparkles, X, ListChecks, Moon, Coffee, Trees, GraduationCap, MapPin } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ContactForm } from "@/components/ContactForm";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -62,7 +62,7 @@ function Index() {
       name: t.products.items.tarot.name,
       to: "/teacuptarot/terms" as const,
       url: "https://teacuptarot.com",
-      downloadUrl: undefined as string | undefined,
+      downloadUrl: "https://play.google.com/store/apps/details?id=app.yjstudio.teacuptarot",
       legalSummary: t.products.legalShortSummary,
       desc: t.products.items.tarot.desc,
     },
@@ -72,7 +72,7 @@ function Index() {
       name: t.products.items.dream.name,
       to: "/dreamsoban/terms" as const,
       url: "https://dreamsoban.app",
-      downloadUrl: undefined as string | undefined,
+      downloadUrl: "https://play.google.com/store/apps/details?id=app.yjstudio.dreamsoban",
       legalSummary: t.products.legalShortSummary,
       desc: t.products.items.dream.desc,
     },
@@ -82,9 +82,19 @@ function Index() {
       name: t.products.items.bamboo.name,
       to: "/bambooforest/terms" as const,
       url: "https://bambooforest.app",
-      downloadUrl: undefined as string | undefined,
+      downloadUrl: "https://play.google.com/store/apps/details?id=app.yjstudio.bambooforest",
       legalSummary: t.products.legalShortSummary,
       desc: t.products.items.bamboo.desc,
+    },
+    {
+      icon: MapPin,
+      tag: t.products.items.uldongne.tag,
+      name: t.products.items.uldongne.name,
+      to: "/wooldongne/terms" as const,
+      url: "https://wooldongne.com",
+      downloadUrl: "https://play.google.com/store/apps/details?id=app.yjstudio.uldongne",
+      legalSummary: t.products.legalShortSummary,
+      desc: t.products.items.uldongne.desc,
     },
   ];
 
@@ -168,14 +178,31 @@ function Index() {
                 </Link>
                 {p.downloadUrl || p.url ? (
                   <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-                    <a
-                      href={p.downloadUrl ?? p.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
-                      {p.downloadUrl ? t.products.download : p.url?.replace("https://", "")}
-                    </a>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {p.url && (
+                        <a
+                          href={p.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-medium text-primary hover:underline"
+                        >
+                          {p.url.replace("https://", "")}
+                        </a>
+                      )}
+                      {p.url && p.downloadUrl && (
+                        <span className="text-xs text-muted-foreground">·</span>
+                      )}
+                      {p.downloadUrl && (
+                        <a
+                          href={p.downloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-medium text-primary hover:underline"
+                        >
+                          {t.products.download}
+                        </a>
+                      )}
+                    </div>
                     <span className="ml-auto text-right text-xs text-muted-foreground">
                       {p.legalSummary}
                     </span>
