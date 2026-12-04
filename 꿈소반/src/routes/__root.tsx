@@ -87,6 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#1b1636" },
       { name: "google-adsense-account", content: "ca-pub-1356528417680958" },
       { name: "google-site-verification", content: "26rhkXpQIrfnpPVxZKuHK-z9geH8qnVTJYmHB2x8WZ4" },
+      { name: "naver-site-verification", content: "bce4db6b345b9013c5af0e0db174ec199b70e1fc" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

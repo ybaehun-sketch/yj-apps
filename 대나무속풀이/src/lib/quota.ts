@@ -1,6 +1,6 @@
-// 브라우저 전용 이용 한도 규칙 (순수 함수 — 테스트 가능). 결제 없이 광고로만 추가 충전.
+// 브라우저 전용 이용 한도 규칙 (순수 함수 — 테스트 가능). 하루 1회 무료 + 광고 9회(총 10회 상한).
 export const FREE_PER_DAY = 1;
-export const AD_MAX_PER_DAY = 2;
+export const AD_MAX_PER_DAY = 9;
 export const COOLDOWN_MS = 3_000;
 
 export type Quota = { date: string; used: number; adsWatched: number; adCredits: number; lastAt: number };

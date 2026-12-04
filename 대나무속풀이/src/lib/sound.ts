@@ -68,10 +68,20 @@ export const sfx = {
     tone(1320, 0, 0.12, 0.025);
     haptic(8);
   },
-  // Gentle paper crackle followed by wind, without screen-shake vibration.
+  // 바람이 불며 종이가 산산이 찢겨 날아가는 사운드
   burn() {
-    for (let i = 0; i < 20; i++) noise(0.7 + i * 0.18, 0.09, 0.025, 4000);
-    noise(3.8, 1.8, 0.04, 900);
+    noise(0, 0.7, 0.035, 1100);
+    for (let i = 0; i < 14; i++) noise(0.65 + i * 0.22, 0.08, 0.04, 4800);
+    noise(1.2, 3.2, 0.045, 1300);
+  },
+  // 은박 긁기 사운드
+  scratch() {
+    noise(0, 0.045, 0.03, 5200);
+  },
+  // 로또 공개 보상 사운드
+  reward() {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.45, 0.04));
+    haptic([12, 30, 20]);
   },
   // Soft wind chime when the reply arrives
   chime() {

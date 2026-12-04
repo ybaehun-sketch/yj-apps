@@ -14,7 +14,8 @@ export const metadata: Metadata = {
     apple: '/app-icon.png'
   },
   other: {
-    'google-adsense-account': adsenseClient
+    'google-adsense-account': adsenseClient,
+    'naver-site-verification': '3639ec73d181108abe5dc260e5774a748ca26e41'
   }
 };
 

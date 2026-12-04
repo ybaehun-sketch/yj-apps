@@ -275,7 +275,7 @@ export function validateBoardPageHtml(
   try {
     const parsedUrl = new URL(targetUrl);
     const pathname = parsedUrl.pathname;
-    const hasBoardQueryParam = /(menu_id|menuid|menuCd|menucd|boardId|bbsNo|bbsId|bcIdx|mid|key)=/i.test(
+    const hasBoardQueryParam = /(menu_id|menuid|menuUid|boardUid|menuCd|menucd|boardId|bbsNo|bbsId|bcIdx|mid|key)=/i.test(
       parsedUrl.search
     );
     if (

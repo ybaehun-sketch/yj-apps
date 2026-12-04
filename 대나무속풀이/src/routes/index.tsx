@@ -7,7 +7,8 @@ import { ventToForest, type VentResult } from "@/lib/vent.functions";
 import { PERSONAS, createReceipt, detectsCrisis, fallbackResult, type Persona, type Receipt } from "@/lib/forest";
 import { useT } from "@/lib/story-lang-context";
 import { AD_MAX_PER_DAY, COOLDOWN_MS, adsLeft, check, consume, loadQuota, saveQuota, watchAd, type Quota } from "@/lib/quota";
-import { BurnReceipt } from "@/components/burn-receipt";
+import { LottoScratch, pickLottoForLang, type LottoPick } from "@/components/lotto-scratch";
+import { AdModal } from "@/components/ad-modal";
 import { LatestStories } from "@/components/latest-stories";
 import { HomeGuideFaq } from "@/components/home-guide-faq";
 import { storiesQuery } from "@/lib/stories-query";
@@ -64,9 +65,15 @@ function Index() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const [satisfied, setSatisfied] = useState(false);
+  const [lottoPick, setLottoPick] = useState<LottoPick | null>(null);
+  useEffect(() => {
+    setLottoPick((prev) => (prev ? pickLottoForLang(lang) : null));
+  }, [lang]);
+  const [lottoRevealed, setLottoRevealed] = useState(false);
+  const [rescratchCount, setRescratchCount] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
-  const [adCountdown, setAdCountdown] = useState<number | null>(null);
+  const [adMode, setAdMode] = useState<null | "vent" | "lotto" | "rescratch">(null);
   const [quota, setQuota] = useState<Quota | null>(null);
   const [now, setNow] = useState(0);
   useEffect(() => { setQuota(loadQuota(Date.now())); setNow(Date.now()); }, []);
@@ -127,6 +134,10 @@ function Index() {
 
   async function makePng() {
     if (!cardRef.current) return null;
+    if (!lottoRevealed) {
+      setLottoRevealed(true);
+      await new Promise((r) => setTimeout(r, 80));
+    }
     await document.fonts.ready;
     return toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, style: { margin: "0" } });
   }
@@ -195,6 +206,10 @@ function Index() {
     setResult(null);
     setReceipt(null);
     setSatisfied(false);
+    setLottoPick(null);
+    setLottoRevealed(false);
+    setRescratchCount(0);
+    setAdMode(null);
     setText("");
     setBurnText("");
     setPhase("input");
@@ -207,21 +222,34 @@ function Index() {
     else setChargeOpen(true);
   }
   function startAd() {
-    setAdCountdown(5);
-    const id = setInterval(() => {
-      setAdCountdown((n) => {
-        if (n === null || n <= 1) {
-          clearInterval(id);
-          const q = watchAd(loadQuota(Date.now()));
-          saveQuota(q); setQuota(q);
-          setChargeOpen(false);
-          toast(t.home.toast.charged);
-          reset();
-          return null;
-        }
-        return n - 1;
-      });
-    }, 1000);
+    setChargeOpen(false);
+    setAdMode("vent");
+  }
+  function handleAdDone() {
+    const mode = adMode;
+    setAdMode(null);
+    if (mode === "vent") {
+      const q = watchAd(loadQuota(Date.now()));
+      saveQuota(q);
+      setQuota(q);
+      toast(t.home.toast.charged);
+      reset();
+    } else if (mode === "lotto") {
+      setLottoPick(pickLottoForLang(lang));
+      setLottoRevealed(false);
+      setRescratchCount(0);
+      setSatisfied(true);
+      sfx.chime();
+    } else if (mode === "rescratch") {
+      setLottoPick(pickLottoForLang(lang));
+      setLottoRevealed(false);
+      setRescratchCount((c) => c + 1);
+      sfx.chime();
+    }
+  }
+  function handleAdCancel() {
+    setAdMode(null);
+    toast(t.home.adCanceled);
   }
   const leftAds = quota ? adsLeft(quota) : AD_MAX_PER_DAY;
   // 영수증 단계의 전용 타로 안내가 나올 때는 하단 공용 타로 카드를 가려 중복을 막는다.
@@ -253,33 +281,38 @@ function Index() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={chargeOpen} onOpenChange={(o) => adCountdown === null && setChargeOpen(o)}>
+      <AdModal
+        open={adMode !== null}
+        message={
+          adMode === "lotto"
+            ? t.home.adLottoMessage
+            : adMode === "rescratch"
+              ? t.home.adRescratchMessage
+              : t.home.adVentMessage
+        }
+        onDone={handleAdDone}
+        onCancel={handleAdCancel}
+      />
+
+      <Dialog open={chargeOpen} onOpenChange={setChargeOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="font-display">{leftAds > 0 ? t.home.chargeTitleMore : t.home.chargeTitleDone}</DialogTitle>
             <DialogDescription>{leftAds > 0 ? t.home.chargeDescMore : t.home.chargeDescDone}</DialogDescription>
           </DialogHeader>
-          {adCountdown !== null ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/40 py-10">
-              <p className="text-xs text-muted-foreground">{t.home.breathLabel}</p>
-              <p className="font-display text-4xl font-bold text-primary">{adCountdown}</p>
-              <p className="text-sm text-muted-foreground">{t.home.breathBody}</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {leftAds > 0 && (
-                <Button onClick={startAd} className="fire-btn h-auto flex-col gap-1 py-4 text-ember-foreground">
-                  <span className="font-semibold">{t.home.adBtn}</span>
-                  <span className="text-xs opacity-90">{t.home.adLeft(leftAds)}</span>
-                </Button>
-              )}
-              <a href="https://teacuptarot.com" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-accent/40 bg-accent/10 p-4 text-center text-sm transition hover:bg-accent/20">
-                <span className="block font-semibold">{t.home.tarotChargeA}</span>
-                <span className="text-xs text-muted-foreground">{t.home.tarotChargeB}</span>
-              </a>
-              <p className="text-center text-[11px] text-muted-foreground">{t.home.cooldownNote}</p>
-            </div>
-          )}
+          <div className="flex flex-col gap-3">
+            {leftAds > 0 && (
+              <Button onClick={startAd} className="fire-btn h-auto flex-col gap-1 py-4 text-ember-foreground">
+                <span className="font-semibold">{t.home.adBtn}</span>
+                <span className="text-xs opacity-90">{t.home.adLeft(leftAds)}</span>
+              </Button>
+            )}
+            <a href="https://teacuptarot.com" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-accent/40 bg-accent/10 p-4 text-center text-sm transition hover:bg-accent/20">
+              <span className="block font-semibold">{t.home.tarotChargeA}</span>
+              <span className="text-xs text-muted-foreground">{t.home.tarotChargeB}</span>
+            </a>
+            <p className="text-center text-[11px] text-muted-foreground">{t.home.cooldownNote}</p>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -354,18 +387,36 @@ function Index() {
                 <p className="font-display text-lg font-bold">{t.home.askTitle}</p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Button variant="outline" onClick={again} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>{t.home.notYet}</span><span className="text-sm text-muted-foreground">{t.home.notYetSub}</span></Button>
-                  <Button variant="outline" onClick={() => { sfx.chime(); setSatisfied(true); }} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>{t.home.relieved}</span><span className="text-sm text-muted-foreground">{t.home.relievedSub}</span></Button>
+                  <Button variant="outline" onClick={() => setAdMode("lotto")} className="h-auto flex-col gap-1 whitespace-normal py-4 text-base"><span>{t.home.relieved}</span><span className="text-sm text-muted-foreground">{t.home.relievedSub}</span></Button>
                 </div>
               </div>
             )}
 
-            {(satisfied || result.crisis) && receipt && <>
-              <BurnReceipt ref={cardRef} result={result} receipt={receipt} />
+            {satisfied && !result.crisis && lottoPick && receipt && <>
+              <LottoScratch
+                ref={cardRef}
+                pick={lottoPick}
+                prescription={result.prescription}
+                ticket={receipt.ticket}
+                revealed={lottoRevealed}
+                onReveal={() => setLottoRevealed(true)}
+              />
               <div className="grid grid-cols-3 gap-2">
                 <Button disabled={exporting} onClick={() => setShareOpen(true)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Share2 />{t.home.share}</Button>
                 <Button disabled={exporting} variant="outline" onClick={() => exportImage(copyImg)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Copy />{t.home.copyImg}</Button>
                 <Button disabled={exporting} variant="outline" onClick={() => exportImage(download)} className="h-auto flex-col px-1 py-3 sm:flex-row"><Download />{t.home.save}</Button>
               </div>
+              <Button
+                variant="outline"
+                disabled={rescratchCount >= 3}
+                onClick={() => setAdMode("rescratch")}
+                className="h-auto flex-col gap-0.5 py-3 text-sm"
+              >
+                <span className="font-semibold">{t.lotto.rescratchBtn}</span>
+                <span className="text-xs text-muted-foreground">
+                  {rescratchCount >= 3 ? t.lotto.rescratchDone : t.lotto.rescratchLeft(3 - rescratchCount)}
+                </span>
+              </Button>
               <Button variant="link" onClick={again} className="text-sm text-muted-foreground">{t.home.again}</Button>
             </>}
 

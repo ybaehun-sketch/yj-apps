@@ -91,6 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "google-site-verification", content: "aLhIvrX67WPwZ4SudOO6dyaRBg_RSFeLWWvjVc1htCY" },
+      { name: "naver-site-verification", content: "559348b20126e82bbb2fc4b3bea4598d6ea5c03f" },
     ],
     links: [
       {
@@ -111,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const ADSENSE_BOOT_SCRIPT = `if(!/^\\/(auth|admin|terms|privacy|about|contact)(\\/|$)/.test(location.pathname)){var s=document.createElement("script");s.async=true;s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1356528417680958";s.crossOrigin="anonymous";document.head.appendChild(s);}`;
+const ADSENSE_BOOT_SCRIPT = `if(!window.ReactNativeWebView&&!/[?&]app=1(&|$)/.test(location.search)&&!/^\\/(auth|admin|terms|privacy|about|contact)(\\/|$)/.test(location.pathname)){var s=document.createElement("script");s.async=true;s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1356528417680958";s.crossOrigin="anonymous";document.head.appendChild(s);}`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (

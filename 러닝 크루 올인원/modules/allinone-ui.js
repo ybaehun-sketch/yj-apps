@@ -165,11 +165,30 @@
         `;
     }
 
+    let feedSubTab = 'feed';
+
+    function switchFeedSubTab(sub) {
+        feedSubTab = (sub === 'notices') ? 'notices' : 'feed';
+        const feedSec = document.getElementById('subview-feed');
+        const noticeSec = document.getElementById('subview-notices');
+        const btnFeed = document.getElementById('subtab-btn-feed');
+        const btnNotices = document.getElementById('subtab-btn-notices');
+        if (feedSec) feedSec.style.display = feedSubTab === 'feed' ? 'flex' : 'none';
+        if (noticeSec) noticeSec.style.display = feedSubTab === 'notices' ? 'flex' : 'none';
+        if (btnFeed) btnFeed.classList.toggle('active', feedSubTab === 'feed');
+        if (btnNotices) btnNotices.classList.toggle('active', feedSubTab === 'notices');
+    }
+
     function switchTab(tab) {
+        if (tab === 'notices') {
+            tab = 'feed';
+            feedSubTab = 'notices';
+        }
         E.extra.activeTab = tab;
         E.saveExtra();
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        if (tab === 'feed') switchFeedSubTab(feedSubTab);
         renderAll();
         if (tab === 'chat') scrollChatToBottom();
     }
@@ -193,71 +212,36 @@
             const myRank = byDist.findIndex(m => m.id === me.id) + 1;
             const goal = Math.max(10, Number(E.extra.monthlyGoalKm) || 50);
             const pct = Math.min(100, Math.round(((me.totalDistance || 0) / goal) * 100));
-            const feeClass = me.feeStatus === '완납' ? 'pill-mint' : (me.feeStatus === '미납' ? 'pill-red' : 'pill-slate');
+            const distText = Number(me.totalDistance || 0).toFixed(1).replace(/\.0$/, '');
             homeProfileBox.innerHTML = `
-                <div class="drawer-profile-head">
-                    <div>
-                        <span class="my-hero-badge">${esc(me.role)} · ${esc(me.paceGroup)} (${esc(me.pace)})</span>
-                        <div class="drawer-profile-name">${esc(me.name)}님</div>
+                <div class="slim-profile-top">
+                    <div class="slim-profile-name-row">
+                        <span class="slim-profile-name">${esc(me.name)}님</span>
+                        <span class="slim-profile-role">${esc(me.role)} · ${esc(me.paceGroup)}</span>
                     </div>
-                    <span class="pill ${feeClass}">회비 ${esc(me.feeStatus)}</span>
+                    <span class="muted-xs" style="font-weight:700; color:#d8b4fe;">목표 ${pct}%</span>
                 </div>
-                <div class="my-stats-grid">
-                    <div class="my-stat-item"><span>크루 순위</span><strong>${myRank}위</strong></div>
-                    <div class="my-stat-item"><span>출석 도장</span><strong>${me.attendanceCount || 0}회</strong></div>
-                    <div class="my-stat-item"><span>누적 거리</span><strong>${Number(me.totalDistance || 0).toFixed(1).replace(/\.0$/, '')}km</strong></div>
+                <div class="slim-profile-metrics">
+                    <span>순위 <strong>${myRank}위</strong></span>
+                    <span>출석 <strong>${me.attendanceCount || 0}회</strong></span>
+                    <span>누적 <strong>${distText}km</strong></span>
                 </div>
-                <div class="goal-wrap">
-                    <div class="goal-label-row"><span>이달 목표 (${me.totalDistance || 0} / ${goal}km)</span><strong>${pct}%</strong></div>
-                    <div class="goal-track"><div class="goal-fill" style="width:${pct}%"></div></div>
-                </div>
+                <div class="goal-track" style="height:4px;"><div class="goal-fill" style="width:${pct}%"></div></div>
             `;
         }
 
         const pinnedNotices = E.shared.notices.filter(n => n.pinned);
-        const totalMembers = Math.max(1, E.shared.members.length);
         if (pinnedNotices.length > 0) {
-            noticeBox.innerHTML = pinnedNotices.map(n => {
-                const isExpanded = expandedNoticeIds.has(n.id);
-                const readCount = (n.readBy || []).length;
-                const iRead = (n.readBy || []).includes(me.id);
-                return `
-                    <article class="crew-card schedule-card ${isExpanded ? 'is-expanded' : ''}">
-                        <button type="button" class="schedule-summary-trigger" aria-expanded="${isExpanded ? 'true' : 'false'}" onclick="window.YJAllInOneUI.toggleHomeNoticeCard('${esc(n.id)}')">
-                            <div class="card-head" style="width:100%;">
-                                <div class="pill-group">
-                                    <span class="pill pill-orange">${msIcon('push_pin', true)} 필독</span>
-                                    <span class="pill pill-slate">${esc(n.category)}</span>
-                                    ${iRead ? `<span class="pill pill-mint">${msIcon('check_circle', true)} 확인됨</span>` : ''}
-                                </div>
-                                <div class="card-head-right">
-                                    <span class="muted-xs">확인 ${readCount}/${totalMembers}명</span>
-                                    <span class="material-symbols-rounded schedule-chevron" aria-hidden="true">expand_more</span>
-                                </div>
-                            </div>
-                            <div class="schedule-summary-row2" style="width:100%;">
-                                <h3 class="card-title">${esc(n.title)}</h3>
-                                <span class="schedule-summary-sub">${esc(n.author)} · ${esc(n.createdAt)}</span>
-                            </div>
-                        </button>
-                        <div class="schedule-details">
-                            <p class="notice-text">${esc(n.content).replace(/\n/g, '<br>')}</p>
-                            <div class="card-action-row">
-                                <button type="button" class="${iRead ? 'btn-soft-mint' : 'btn-soft'}" onclick="window.YJAllInOneUI.toggleReadNotice('${esc(n.id)}')">
-                                    ${iRead ? `${msIcon('check_circle', true)} 확인됨` : `${msIcon('visibility')} 공지 읽음 확인`}
-                                </button>
-                                ${isStaff ? `
-                                    <button type="button" class="btn-soft-primary" onclick="window.YJAllInOneUI.shareNoticeToChat('${esc(n.id)}')">${msIcon('chat_bubble')} 채팅방 띄우기</button>
-                                    <button type="button" class="icon-btn" title="수정" aria-label="공지 수정" onclick="window.YJAllInOneUI.openNoticeModal('${esc(n.id)}')">${msIcon('edit')}</button>
-                                    <button type="button" class="icon-btn" title="삭제" aria-label="공지 삭제" onclick="window.YJAllInOneUI.deleteNotice('${esc(n.id)}')">${msIcon('delete')}</button>
-                                ` : ''}
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
+            const topNotice = pinnedNotices[0];
+            noticeBox.innerHTML = `
+                <button type="button" class="slim-notice-banner" onclick="window.YJAllInOneUI.openPinnedNoticeModal('${esc(topNotice.id)}')">
+                    <span class="slim-notice-tag">필독</span>
+                    <span class="slim-notice-title">${esc(topNotice.title)}</span>
+                    <span class="material-symbols-rounded slim-notice-arrow" aria-hidden="true">chevron_right</span>
+                </button>
+            `;
         } else {
-            noticeBox.innerHTML = '<div class="empty-card">등록된 필독 공지가 없습니다.</div>';
+            noticeBox.innerHTML = '';
         }
 
         const schedules = E.shared.schedules.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -274,23 +258,22 @@
             const groups = E.groupAttendeesByPace(s);
             const sameGroupMates = (groups[me.paceGroup] || []).filter(m => m.id !== me.id).map(m => m.name);
 
+            const statusLabel = isChecked ? '출석 완료' : (isJoined ? '참석 신청' : '');
+            const isLightning = s.type && s.type.includes('번개');
+
             return `
                 <article class="crew-card schedule-card ${s.completed ? 'is-completed' : ''} ${isExpanded ? 'is-expanded' : ''}">
-                    <button type="button" class="schedule-summary-trigger" aria-expanded="${isExpanded ? 'true' : 'false'}" onclick="window.YJAllInOneUI.toggleScheduleCard('${esc(s.id)}')">
-                        <div class="card-head" style="width:100%;">
-                            <div class="pill-group">
-                                <span class="pill pill-orange">${esc(s.type)}</span>
-                                <span class="pill ${s.completed ? 'pill-mint' : 'pill-slate'}">${s.completed ? '완료됨' : esc(dday)}</span>
-                                ${isChecked ? `<span class="pill pill-mint">${msIcon('check_circle', true)} 출석 완료</span>` : (isJoined ? `<span class="pill pill-mint">참석 신청</span>` : '')}
-                            </div>
-                            <div class="card-head-right">
-                                <span class="muted-xs">참여 ${s.attendees.length}/${s.maxCount}명</span>
-                                <span class="material-symbols-rounded schedule-chevron" aria-hidden="true">expand_more</span>
-                            </div>
+                    <button type="button" class="schedule-summary-trigger" style="padding:0;" aria-expanded="${isExpanded ? 'true' : 'false'}" onclick="window.YJAllInOneUI.toggleScheduleCard('${esc(s.id)}')">
+                        <div class="schedule-hero-band ${isLightning ? 'is-lightning' : ''}" style="width:100%;">
+                            <span class="schedule-hero-pill">${s.completed ? '완료됨' : esc(dday)} · ${esc(s.type)}</span>
+                            <span class="schedule-hero-count">참여 ${s.attendees.length}/${s.maxCount}명</span>
                         </div>
-                        <div class="schedule-summary-row2" style="width:100%;">
-                            <h3 class="card-title">${esc(s.title)}</h3>
-                            <span class="schedule-summary-sub">${esc(E.formatKoreanDate(s.date))} ${esc(s.time)} · ${s.distance}km</span>
+                        <div class="schedule-card-body-summary" style="width:100%;">
+                            <div style="min-width:0; display:flex; flex-direction:column; gap:3px;">
+                                <h3 class="card-title">${esc(s.title)}</h3>
+                                <span class="schedule-summary-sub">${esc(E.formatKoreanDate(s.date))} ${esc(s.time)} · ${s.distance}km${statusLabel ? ` · <span class="schedule-status-text">${statusLabel}</span>` : ''}</span>
+                            </div>
+                            <span class="material-symbols-rounded schedule-chevron" aria-hidden="true">expand_more</span>
                         </div>
                     </button>
                     <div class="schedule-details">
@@ -677,8 +660,7 @@
         const me = E.getCurrentMember();
         const feedSec = document.getElementById('subview-feed');
         const noticeSec = document.getElementById('subview-notices');
-        if (feedSec) feedSec.style.display = 'flex';
-        if (noticeSec) noticeSec.style.display = 'flex';
+        switchFeedSubTab(feedSubTab);
 
         const staffNoticeTools = document.getElementById('staff-notice-tools');
         if (staffNoticeTools) staffNoticeTools.style.display = isStaff ? 'flex' : 'none';
@@ -2418,7 +2400,8 @@
         openDrawer,
         closeDrawer,
         openPinnedNoticeModal,
-        openNoticesSubTab: () => { switchTab('notices'); },
+        switchFeedSubTab,
+        openNoticesSubTab: () => { switchTab('feed'); switchFeedSubTab('notices'); },
         toggleScheduleCard,
         toggleHomeNoticeCard,
         toggleScheduleMoreMenu,

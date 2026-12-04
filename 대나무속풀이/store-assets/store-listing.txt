@@ -1,0 +1,175 @@
+============================================================
+[ko-KR] 한국어
+============================================================
+앱 이름 (30자 이내):
+대나무 속풀이 - 익명 화풀이·감정 해소
+
+간단한 설명 (80자 이내):
+회원가입 없이 100% 익명! 답답한 마음을 바람에 날려 보내고, AI 맞장구와 액땜 행운 로또까지 받아보세요.
+
+자세한 설명:
+"임금님 귀는 당나귀 귀!"
+누구에게도 말 못 할 분노, 억울함, 서운함, 흑역사가 마음에 쌓여 있나요?
+
+대나무 속풀이는 회원가입이나 로그인 없이, 지금 당장 속마음을 털어놓고 바람에 산산이 날려 보낼 수 있는 100% 익명 감정 해소 공간입니다.
+
+[대나무 속풀이만의 특별한 경험]
+1. 흔적 없는 100% 익명 공간
+- 이름, 연락처, 회원가입이 전혀 필요하지 않습니다.
+- 작성한 글은 AI 답장을 만드는 데 단 한 번만 쓰인 뒤 즉시 사라지며, 어떤 서버나 기록에도 남지 않습니다.
+
+2. 두 가지 맞춤 AI 대나무숲 반응
+- '무조건 내 편': 내 입장에 100% 공감하며 속 시원하게 편을 들어줍니다.
+- '싹싹 비는 가상 상대': 나를 힘들게 한 가상의 상대방 역할로 대신 사과를 건네 속을 풀어줍니다.
+
+3. 바람에 산산이 찢겨 날아가는 쾌감
+- 외치기 버튼을 누르면 내가 쓴 글이 적힌 한지 종이가 대나무 바람을 맞고 산산이 찢겨 밤하늘로 날아갑니다.
+
+4. 액땜 끝! 오늘의 행운 로또 번호
+- 속풀이를 마친 뒤 짧은 광고를 시청하면, 한국 로또 6/45 규격에 맞춘 '오늘의 액땜 행운 로또' 은박 긁기 카드가 열립니다.
+- 손으로 직접 은박을 긁어 행운 번호를 확인하고, 깔끔한 카드로 저장하거나 친구에게 공유해 보세요.
+
+[이용 안내]
+- 하루 1회 무료로 속풀이를 이용할 수 있으며, 짧은 보상형 광고를 시청하면 하루 최대 10회까지 추가 이용이 가능합니다.
+- 본 서비스의 AI 응답은 감정 환기를 돕기 위한 오락·참고용 콘텐츠이며 의학·심리·법률 상담을 대신하지 않습니다.
+
+출시 노트 (<ko-KR> 500자 이내):
+<ko-KR>
+대나무 속풀이 v1.0.0 정식 출시!
+- 회원가입·저장 없는 100% 익명 감정 해소
+- '무조건 내 편' / '싹싹 비는 가상 상대' 2가지 AI 맞춤 반응
+- 분노가 대나무 바람에 산산이 찢겨 날아가는 시원한 소멸 연출
+- 4개 국어 현지 로또 규격 지원 '액땜 행운 로또' 은박 긁기 및 이미지 공유
+</ko-KR>
+
+============================================================
+[en-US] English
+============================================================
+App Name (max 30 chars):
+Bamboo Forest: Vent & Burn
+
+Short Description (max 80 chars):
+100% anonymous venting with no sign-up. Blow off steam & win lucky numbers!
+
+Full Description:
+"The king has donkey ears!"
+Carrying frustration, unfairness, or cringe you can't tell anyone?
+
+Bamboo Forest: Vent & Burn is a 100% anonymous stress-relief space with no sign-up and no saved history—just let it all out and watch your frustration scatter into the wind.
+
+[Why You'll Love Bamboo Forest]
+1. Zero Sign-Up, Zero Trace
+- No account, no email, no personal info required.
+- Your text is used once to generate your AI reply and vanishes immediately—never stored on any server or database.
+
+2. Two Cathartic AI Modes
+- "Always on my side": Backs you up 100% and validates your feelings.
+- "Groveling virtual apology": Role-plays the person who wronged you and delivers the apology you deserved.
+
+3. Watch Your Rage Scatter in the Wind
+- Hit the button and see your written paper torn into pieces by strong bamboo winds and scattered into the night sky.
+
+4. Lucky Powerball Scratch Bonus
+- After venting, watch a short ad to unlock a scratch-off "Lucky Powerball" card (US 5/69 + Powerball 1/26 format).
+- Scratch the foil with your finger, reveal your lucky numbers, and save or share the card!
+
+[Daily Usage]
+- Enjoy 1 free vent every day, plus up to 9 more daily vents by watching short rewarded ads (10 vents/day max).
+- AI replies are for entertainment and stress relief only and do not replace professional medical, psychological, or legal advice.
+
+Release Notes (<en-US> max 500 chars):
+<en-US>
+Bamboo Forest: Vent & Burn v1.0.0 is here!
+- 100% anonymous venting with no sign-up and nothing saved
+- Two AI modes: Always on my side & Groveling virtual apology
+- Satisfying wind-tear animation that scatters your written frustration
+- Scratch-off Lucky Powerball card with image save & share
+</en-US>
+
+============================================================
+[ja-JP] 日本語
+============================================================
+アプリ名 (30文字以内):
+竹林の本音吐き出し - 匿名ストレス解消
+
+簡単な説明 (80文字以内):
+登録なし・完全匿名！モヤモヤを竹林の風に乗せて吹き飛ばし、厄払いラッキーロト6も受け取ろう。
+
+詳細説明:
+「王様の耳はロバの耳！」
+誰にも言えない怒り、悔しさ、黒歴史を心の中にため込んでいませんか？
+
+竹林の本音吐き出しは、会員登録もログインも不要。思ったことをそのまま打ち明けて、強い竹林の風で粉々に吹き飛ばせる完全匿名のストレス解消アプリです。
+
+【竹林の本音吐き出しの特長】
+1. 登録なし・保存なしの完全匿名
+- 名前やメールアドレスの登録は一切不要です。
+- 書いた内容はAIの返答を作るためだけに一度使われ、処理後すぐに消去されます。サーバーに原文が残ることはありません。
+
+2. 選べる2つのAI返答モード
+- 「とことん味方」：あなたの立場に100%寄り添って共感し、スカッと味方になってくれます。
+- 「平謝りの仮想相手」：あなたを困らせた相手になりきり、代わりに謝罪してくれます。
+
+3. モヤモヤが風で粉々に飛んでいく爽快演出
+- 叫ぶボタンを押すと、あなたの本音を書いた紙が竹林の風で粉々に引き裂かれ、夜空へ舞い上がって消えていきます。
+
+4. 厄払いラッキーロト6（スクラッチ特典）
+- 吐き出しのあと短い広告を見ると、日本「ロト6 (1〜43)」規格の厄払い幸運スクラッチが開きます。
+- 銀色のスクラッチを指で削って幸運番号を確認し、カード画像として保存・シェアできます。
+
+【ご利用案内】
+- 1日1回無料で叫ぶことができ、短い動画広告を見ることで1日最大10回まで追加でご利用いただけます。
+- AIの回答は気持ち発散・エンターテインメント用のコンテンツであり、医療・心理・法律の専門相談に代わるものではありません。
+
+リリースノート (<ja-JP> 500文字以内):
+<ja-JP>
+竹林の本音吐き出し v1.0.0 リリース！
+- 登録なし・保存なしの完全匿名ストレス発散
+- 「とことん味方」「平謝りの仮想相手」2つのAIモード
+- 本音を書いた紙が風で粉々に破れて飛んでいく爽快演出
+- 日本ロト6規格対応「厄払いラッキーロト6」スクラッチ＆画像シェア
+</ja-JP>
+
+============================================================
+[zh-TW] 繁體中文（台灣）
+============================================================
+應用程式名稱 (30字以內):
+竹林傾訴 - 匿名情緒發洩與好運樂透
+
+簡短說明 (80字以內):
+免註冊、完全匿名！把心裡的悶氣讓強風吹散，還能刮開去晦氣台灣大樂透號碼！
+
+完整說明:
+「國王長了驢耳朵！」
+心裡藏著對誰都說不出口的火氣、委屈和黑歷史嗎？
+
+竹林傾訴是一個免註冊、免登入、不留任何紀錄的 100% 匿名抒壓空間，讓你把心裡的悶氣一次倒出來，讓竹林的強風吹得乾乾淨淨。
+
+【竹林傾訴的特色】
+1. 免註冊・不儲存・完全匿名
+- 不需要填寫姓名、電話或任何個人資料。
+- 你寫的內容只會用來產生一次 AI 回覆，處理後立刻消失，絕不留在任何伺服器或資料庫中。
+
+2. 兩種痛快的 AI 回覆模式
+- 「無條件挺你」：站在你的立場全力附和，給你最痛快的安慰。
+- 「跪地道歉的虛擬對象」：由 AI 扮演惹你不開心的人，代替對方向你誠懇道歉。
+
+3. 紙張被狂風撕碎飄散的爽快演出
+- 按下大喊按鈕，寫滿心事的紙就會被強勁的竹林狂風撕得粉碎，隨風飄散到夜空中。
+
+4. 去晦氣好運台灣大樂透（刮刮樂獎勵）
+- 傾訴結束後看一段短廣告，即可解鎖符合台灣大樂透（1〜49 選 6 碼）規格的「去晦氣幸運大樂透」刮刮卡。
+- 用手指親手刮開銀漆領取幸運號碼，還能一鍵存成圖片或分享給朋友！
+
+【使用說明】
+- 每天可免費傾訴 1 次，觀看短廣告每天最多可達 10 次。
+- 本服務的 AI 回覆為幫助情緒轉換之娛樂與參考內容，無法取代專業醫療、心理或法律諮詢。
+
+發行說明 (<zh-TW> 500字以內):
+<zh-TW>
+竹林傾訴 v1.0.0 正式上線！
+- 免註冊、不留紀錄的 100% 匿名情緒發洩
+- 「無條件挺你」與「跪地道歉的虛擬對象」雙 AI 模式
+- 寫滿心事的紙張被狂風吹散的爽快視覺演出
+- 支援台灣大樂透規格「去晦氣幸運大樂透」刮刮樂與圖片分享
+</zh-TW>

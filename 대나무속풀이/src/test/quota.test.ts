@@ -11,10 +11,11 @@ describe("이용 한도", () => {
     expect(check(q, T + 20_000)).toEqual({ ok: false, reason: "need-charge" });
   });
 
-  it("광고는 하루 최대 2회", () => {
-    let q = watchAd(watchAd(watchAd(fresh(T))));
-    expect(q.adsWatched).toBe(2);
-    expect(q.adCredits).toBe(2);
+  it("광고는 하루 최대 9회", () => {
+    let q = fresh(T);
+    for (let i = 0; i < 12; i++) q = watchAd(q);
+    expect(q.adsWatched).toBe(9);
+    expect(q.adCredits).toBe(9);
   });
 
   it("3초 쿨다운", () => {
@@ -28,11 +29,12 @@ describe("이용 한도", () => {
     expect(check(q, T + 1_000)).toEqual({ ok: false, reason: "need-charge" });
   });
 
-  it("무료 1회 + 광고 2회 = 하루 최대 3회, 이후 소진", () => {
+  it("무료 1회 + 광고 9회 = 하루 최대 10회, 이후 소진", () => {
     let q = consume(fresh(T), T);
-    q = consume(watchAd(q), T + 20_000);
-    q = consume(watchAd(q), T + 40_000);
-    expect(check(q, T + 60_000)).toEqual({ ok: false, reason: "daily-cap" });
+    for (let i = 1; i <= 9; i++) {
+      q = consume(watchAd(q), T + i * 20_000);
+    }
+    expect(check(q, T + 200_000)).toEqual({ ok: false, reason: "daily-cap" });
   });
 
   it("다음 날이면 초기화", () => {
