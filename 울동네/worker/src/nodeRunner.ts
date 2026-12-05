@@ -21,7 +21,7 @@ function fetchViaNodeHttp(
       {
         method: 'GET',
         headers,
-        timeout: 18000,
+        timeout: 28000,
         ...(isHttps && allowInsecureTls ? { rejectUnauthorized: false } : {})
       },
       (res) => {
@@ -69,19 +69,27 @@ function fetchViaNodeHttp(
     const hardTimer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        const timeoutErr = new Error('Request hard timeout (18s)');
+        const timeoutErr = new Error('Request hard timeout (28s)');
         req.destroy(timeoutErr);
         reject(timeoutErr);
       }
-    }, 18000);
+    }, 28000);
     req.on('timeout', () => {
       clearTimeout(hardTimer);
-      req.destroy(new Error('Request timeout (18s)'));
+      req.destroy(new Error('Request timeout (28s)'));
     });
     req.on('error', (err) => {
       clearTimeout(hardTimer);
       if (!settled) {
         settled = true;
+        if (isHttps && !allowInsecureTls && isTlsCertError(err)) {
+          insecureTlsHosts.add(parsed.hostname);
+          fetchViaNodeHttp(urlStr, headers, {
+            redirectsLeft,
+            allowInsecureTls: true
+          }).then(resolve, reject);
+          return;
+        }
         reject(err);
       }
     });
@@ -94,26 +102,49 @@ function isTlsCertError(err: unknown): boolean {
   return /unable to verify|certificate|UNABLE_TO_VERIFY|CERT_|SELF_SIGNED/i.test(msg);
 }
 
+const insecureTlsHosts = new Set<string>();
+
+function extractHeadersRecord(init?: RequestInit): Record<string, string> {
+  const hdrs: Record<string, string> = {};
+  if (init?.headers) {
+    new Headers(init.headers).forEach((v, k) => {
+      hdrs[k] = v;
+    });
+  }
+  return hdrs;
+}
+
 /**
  * Node.js 환경에서 인증서·헤더 제한이 까다로운 국내 기관 웹사이트도 안전하게 읽을 수 있도록 GET 요청을 보강한다.
  */
 export function installTolerantGetFetch(): void {
   const nativeFetch = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    let hostname = '';
+    try {
+      hostname = new URL(urlStr).hostname;
+    } catch {
+      // ignore invalid URLs and let nativeFetch handle them
+    }
+
+    if (method === 'GET' && hostname && insecureTlsHosts.has(hostname)) {
+      return await fetchViaNodeHttp(urlStr, extractHeadersRecord(init), {
+        allowInsecureTls: true
+      });
+    }
+
     try {
       return await nativeFetch(input, init);
     } catch (err) {
-      const method = (init?.method ?? 'GET').toUpperCase();
-      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (method === 'GET' && urlStr.startsWith('http')) {
-        const hdrs: Record<string, string> = {};
-        if (init?.headers) {
-          new Headers(init.headers).forEach((v, k) => {
-            hdrs[k] = v;
-          });
+        const needsInsecureTls = isTlsCertError(err);
+        if (needsInsecureTls && hostname) {
+          insecureTlsHosts.add(hostname);
         }
-        return await fetchViaNodeHttp(urlStr, hdrs, {
-          allowInsecureTls: isTlsCertError(err)
+        return await fetchViaNodeHttp(urlStr, extractHeadersRecord(init), {
+          allowInsecureTls: needsInsecureTls
         });
       }
       throw err;

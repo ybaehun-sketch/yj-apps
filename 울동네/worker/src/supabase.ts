@@ -9,6 +9,32 @@ function getHeaders(env: Env): HeadersInit {
   };
 }
 
+async function fetchPagedCrawlTargets(
+  env: Env,
+  baseUrlWithoutLimit: string,
+  maxLimit?: number
+): Promise<CrawlTarget[]> {
+  const all: CrawlTarget[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const take = maxLimit ? Math.min(pageSize, maxLimit - all.length) : pageSize;
+    if (take <= 0) break;
+    const res = await fetch(baseUrlWithoutLimit, {
+      headers: {
+        ...getHeaders(env),
+        Range: `${offset}-${offset + take - 1}`
+      }
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase fetch targets failed: ${res.status} ${await res.text()}`);
+    }
+    const page = (await res.json()) as CrawlTarget[];
+    all.push(...page);
+    if (page.length < take) break;
+  }
+  return all;
+}
+
 /**
  * status = 'active' 또는 'error' 이고 last_checked_at 이 가장 오래된 타겟 N개 조회
  * (정기·수동 순찰 시 오류로 멈춘 곳도 함께 재점검해 정상 확인 시 자동 복구되도록 포함, 일시정지 'paused' 제외)
@@ -27,13 +53,9 @@ export async function fetchOldestActiveTargets(
     : '';
   const url =
     `${env.SUPABASE_URL}/rest/v1/uldongne_crawl_targets` +
-    `?status=in.(active,error)${roundFilter}${sigunguFilter}&order=last_checked_at.asc.nullsfirst&limit=${limit}`;
+    `?status=in.(active,error)${roundFilter}${sigunguFilter}&order=last_checked_at.asc.nullsfirst`;
 
-  const res = await fetch(url, { headers: getHeaders(env) });
-  if (!res.ok) {
-    throw new Error(`Supabase fetch targets failed: ${res.status} ${await res.text()}`);
-  }
-  return (await res.json()) as CrawlTarget[];
+  return fetchPagedCrawlTargets(env, url, limit);
 }
 
 /**
@@ -42,13 +64,9 @@ export async function fetchOldestActiveTargets(
 export async function fetchKoreanRelayTargets(env: Env): Promise<CrawlTarget[]> {
   const url =
     `${env.SUPABASE_URL}/rest/v1/uldongne_crawl_targets` +
-    `?status=in.(active,error)&order=last_checked_at.asc.nullsfirst&limit=1000`;
+    `?status=in.(active,error)&order=last_checked_at.asc.nullsfirst`;
 
-  const res = await fetch(url, { headers: getHeaders(env) });
-  if (!res.ok) {
-    throw new Error(`Supabase fetch korean relay targets failed: ${res.status} ${await res.text()}`);
-  }
-  const rows = (await res.json()) as CrawlTarget[];
+  const rows = await fetchPagedCrawlTargets(env, url);
   return rows.filter((t) => {
     const urlLower = (t.target_url ?? '').toLowerCase();
     const lastMsg = t.last_item_title ?? '';

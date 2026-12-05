@@ -23,7 +23,7 @@ interface PatrolJobState {
 }
 
 const GLOBAL_KEY = '__yjUldongneWebManualPatrolState';
-const PATROL_TIMEOUT_MS = 15 * 60 * 1000;
+const PATROL_TIMEOUT_MS = 60 * 60 * 1000;
 
 function getGlobalState(): PatrolJobState {
   const g = globalThis as Record<string, unknown>;
@@ -184,7 +184,7 @@ export async function POST() {
           status: 'failed',
           finishedAt: new Date().toISOString(),
           error: timedOut
-            ? '순찰 실행 시간이 제한 시간(15분)을 초과해 중단되었습니다.'
+            ? '순찰 실행 시간이 제한 시간(60분)을 초과해 중단되었습니다.'
             : formatErrorDetail(`exit code ${code}`, stderrBuffer)
         });
       }

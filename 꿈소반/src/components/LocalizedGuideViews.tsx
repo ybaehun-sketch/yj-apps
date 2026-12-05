@@ -95,13 +95,6 @@ const COPY: Record<
   },
 };
 
-const LANG_BUTTONS: Array<{ lang: GuideLang; label: string }> = [
-  { lang: "ko", label: "🇰🇷 한국어" },
-  { lang: "en", label: "🇺🇸 English" },
-  { lang: "ja", label: "🇯🇵 日本語" },
-  { lang: "zh-TW", label: "🇹🇼 繁體中文" },
-];
-
 function extractOgImage(body: string): string | null {
   const match = body.match(/!\[[^\]]*\]\(((?:https:\/\/|\/api\/public\/guide-image\/)[^)\s]+)\)/);
   if (!match?.[1]) return null;
@@ -154,30 +147,6 @@ export function buildGuideHead(
   };
 }
 
-function LanguageNav({ activeLang, baseSlug }: { activeLang: GuideLang; baseSlug?: string }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {LANG_BUTTONS.map((btn) => {
-        const to = baseSlug ? guidePathForLang(baseSlug, btn.lang) : guideListPathForLang(btn.lang);
-        const active = btn.lang === activeLang;
-        return (
-          <Link
-            key={btn.lang}
-            to={to}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-              active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {btn.label}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
 export function LocalizedGuideListPage({ lang }: { lang: GuideLang }) {
   const { data } = useSuspenseQuery(guidesListQuery);
   const localized = selectLocalizedGuides(data, lang);
@@ -189,7 +158,6 @@ export function LocalizedGuideListPage({ lang }: { lang: GuideLang }) {
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
           {c.backHome}
         </Link>
-        <LanguageNav activeLang={lang} />
       </div>
       <h1 className="mt-4 font-serif text-3xl font-bold">{c.heading}</h1>
       <p className="mt-2 text-base text-muted-foreground">{c.desc}</p>
@@ -234,7 +202,6 @@ export function LocalizedGuideDetailPage({ slug, lang }: { slug: string; lang: G
         <Link to={guideListPathForLang(lang)} className="text-sm text-muted-foreground hover:text-foreground">
           {c.backList}
         </Link>
-        <LanguageNav activeLang={lang} baseSlug={baseSlug} />
       </div>
       <article className="mt-4">
         <h1 className="font-serif text-3xl font-bold leading-snug">{g.title}</h1>

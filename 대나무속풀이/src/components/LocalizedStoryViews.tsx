@@ -91,13 +91,6 @@ const COPY: Record<
   },
 };
 
-const LANG_BUTTONS: Array<{ lang: StoryLang; label: string }> = [
-  { lang: "ko", label: "🇰🇷 한국어" },
-  { lang: "en", label: "🇺🇸 English" },
-  { lang: "ja", label: "🇯🇵 日本語" },
-  { lang: "zh-TW", label: "🇹🇼 繁體中文" },
-];
-
 function extractOgImage(body: string): string | null {
   const match = body.match(/!\[[^\]]*\]\(((?:https:\/\/|\/api\/public\/story-image\/)[^)\s]+)\)/);
   if (!match?.[1]) return null;
@@ -150,30 +143,6 @@ export function buildStoryHead(
   };
 }
 
-function LanguageNav({ activeLang, baseSlug }: { activeLang: StoryLang; baseSlug?: string }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {LANG_BUTTONS.map((btn) => {
-        const to = baseSlug ? storyPathForLang(baseSlug, btn.lang) : storyListPathForLang(btn.lang);
-        const active = btn.lang === activeLang;
-        return (
-          <Link
-            key={btn.lang}
-            to={to}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-              active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card/70 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {btn.label}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
 export function LocalizedStoryListPage({ lang }: { lang: StoryLang }) {
   const { data } = useSuspenseQuery(storiesQuery);
   const localized = selectLocalizedStories(data, lang);
@@ -185,7 +154,6 @@ export function LocalizedStoryListPage({ lang }: { lang: StoryLang }) {
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
           {c.backHome}
         </Link>
-        <LanguageNav activeLang={lang} />
       </div>
       <h1 className="mt-4 font-serif text-3xl font-bold">{c.heading}</h1>
       <p className="mt-2 text-base text-muted-foreground">{c.desc}</p>
@@ -232,7 +200,6 @@ export function LocalizedStoryDetailPage({ slug, lang }: { slug: string; lang: S
         <Link to={storyListPathForLang(lang)} className="text-sm text-muted-foreground hover:text-foreground">
           {c.backList}
         </Link>
-        <LanguageNav activeLang={lang} baseSlug={baseSlug} />
       </div>
       <article className="mt-4">
         <h1 className="font-serif text-3xl font-bold leading-snug">{g.title}</h1>

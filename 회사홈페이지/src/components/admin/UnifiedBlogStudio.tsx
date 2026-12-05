@@ -387,19 +387,17 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
         revisedDescription: res.description,
         revisedBody: res.body,
       });
-      qc.invalidateQueries({ queryKey: ["hub-remote-posts", selectedKey] });
-      qc.invalidateQueries({ queryKey: ["hub-blog-freshness"] });
       if (res.translationWarning) {
         toast.warning(res.translationWarning);
       } else {
         toast.success(
           isUldongne
-            ? `${activeApp?.name} 글을 원클릭 작성·검수·발행했어요!`
-            : `${activeApp?.name} 글을 원클릭 작성·검수·4개 국어 번역 및 발행했어요!`,
+            ? `${activeApp?.name} 글 작성·검수를 마쳤어요. 최종 검토 후 '저장 및 발행'을 눌러 주세요!`
+            : `${activeApp?.name} 글 작성·검수·4개 국어 번역을 마쳤어요. 최종 검토 후 '저장 및 발행'을 눌러 주세요!`,
         );
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "원클릭 발행에 실패했어요.");
+      toast.error(e instanceof Error ? e.message : "원클릭 작성 준비에 실패했어요.");
     } finally {
       setOneClicking(false);
     }
@@ -819,7 +817,7 @@ export function UnifiedBlogStudio({ blogApps, geminiConfigured }: Props) {
                   disabled={oneClicking || drafting || !geminiConfigured || !data?.connected}
                 >
                   <Zap className="mr-1.5 h-3.5 w-3.5" />
-                  {oneClicking ? "원클릭 진행 중..." : "원클릭 작성·검수·4개국어 발행"}
+                  {oneClicking ? "원클릭 준비 중..." : "원클릭 작성·검수·4개국어 준비"}
                 </Button>
               </div>
             )}

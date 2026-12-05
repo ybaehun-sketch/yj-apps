@@ -90,6 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "익명으로 외치고 태우는 대나무숲 속풀이" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "google-adsense-account", content: "ca-pub-1356528417680958" },
       { name: "google-site-verification", content: "aLhIvrX67WPwZ4SudOO6dyaRBg_RSFeLWWvjVc1htCY" },
       { name: "naver-site-verification", content: "559348b20126e82bbb2fc4b3bea4598d6ea5c03f" },
     ],

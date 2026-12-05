@@ -239,19 +239,27 @@ export async function fetchCrawlTargetsAdmin(): Promise<CrawlTarget[]> {
   const cfg = getAdminConfig();
   if (!cfg) return [];
 
-  const query = `${cfg.url}/rest/v1/uldongne_crawl_targets?order=status.asc,region_code.asc,org_name.asc`;
-  const res = await fetch(query, {
-    headers: {
-      apikey: cfg.serviceKey,
-      Authorization: `Bearer ${cfg.serviceKey}`
-    },
-    cache: 'no-store'
-  });
+  const all: CrawlTarget[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const query = `${cfg.url}/rest/v1/uldongne_crawl_targets?order=status.asc,region_code.asc,org_name.asc`;
+    const res = await fetch(query, {
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        Range: `${offset}-${offset + pageSize - 1}`
+      },
+      cache: 'no-store'
+    });
 
-  if (!res.ok) {
-    throw new Error(`fetchCrawlTargetsAdmin failed: ${res.status}`);
+    if (!res.ok) {
+      throw new Error(`fetchCrawlTargetsAdmin failed: ${res.status}`);
+    }
+    const page = (await res.json()) as CrawlTarget[];
+    all.push(...page);
+    if (page.length < pageSize) break;
   }
-  return (await res.json()) as CrawlTarget[];
+  return all;
 }
 
 /**

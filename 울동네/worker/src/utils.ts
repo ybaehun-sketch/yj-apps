@@ -49,13 +49,21 @@ export async function sha256Hex(input: string): Promise<string> {
  * 좌측/상단 메뉴가 글자 수 제한(maxChars)을 먼저 차지하지 않도록 함
  */
 function narrowToMainContent(html: string): string {
-  const mainMatch = html.match(
-    /<(?:main\b[^>]*|(?:div|section|article)\b[^>]*\b(?:id|class)=["'][^"']*\b(?:contents?|sub_?contents?|main_?contents?|body_?content)\b[^"']*["'][^>]*)>/i
-  );
-  if (mainMatch && mainMatch.index !== undefined) {
-    const sliced = html.slice(mainMatch.index);
-    if (sliced.length >= 300) {
-      return sliced;
+  const priorityPatterns = [
+    /<(?:ul|div|section)\b[^>]*\bclass=["'][^"']*\b(?:board_type_wrap|list_type)\b[^"']*["'][^>]*>/i,
+    /<table\b[^>]*\bclass=["'][^"']*\btstyle_list\b[^"']*["'][^>]*>/i,
+    /<main\b[^>]*>/i,
+    /<(?:div|section|article)\b[^>]*\bid=["'][^"']*\b(?:contents?|sub_?contents?|main_?contents?|body_?content)\b[^"']*["'][^>]*>/i,
+    /<(?:div|section|article)\b[^>]*\bclass=["'][^"']*\b(?:program--contents|sub_?contents?|main_?contents?|body_?content)\b[^"']*["'][^>]*>/i,
+    /<(?:div|section|article)\b[^>]*\bclass=["'](?![^"']*modal-content)[^"']*\bcontents?\b[^"']*["'][^>]*>/i,
+  ];
+  for (const pattern of priorityPatterns) {
+    const mainMatch = html.match(pattern);
+    if (mainMatch && mainMatch.index !== undefined) {
+      const sliced = html.slice(mainMatch.index);
+      if (sliced.length >= 300) {
+        return sliced;
+      }
     }
   }
   return html;
@@ -65,7 +73,16 @@ function narrowToMainContent(html: string): string {
  * HTML에서 불필요한 태그(script/style/header/footer/nav/aside)를 제거하고 순수 텍스트와 링크만 정제
  */
 export function extractCleanTextFromHtml(html: string, baseUrl: string, maxChars = 3000): string {
-  const scopedHtml = narrowToMainContent(html);
+  let scopedHtml = narrowToMainContent(html);
+  if (baseUrl.includes('korea.kr')) {
+    scopedHtml = scopedHtml.replace(/<span\b[^>]*class=["'][^"']*\blead\b[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, ' ');
+  }
+  if (baseUrl.includes('mogef.go.kr')) {
+    const lastTbodyIdx = scopedHtml.lastIndexOf('<tbody');
+    if (lastTbodyIdx > 0) {
+      scopedHtml = scopedHtml.slice(lastTbodyIdx);
+    }
+  }
   let cleaned = scopedHtml
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -103,6 +120,36 @@ export function extractCleanTextFromHtml(html: string, baseUrl: string, maxChars
         if (readMatch) {
           const u = new URL(baseUrl);
           return ` ${text} [URL:${u.origin}${u.pathname}?mode=readForm&articleSeq=${readMatch[1]}] `;
+        }
+      }
+
+      // 여성가족부 게시판 fn_selectView('bbtSn') 형태 지원
+      if (baseUrl.includes('mogef.go.kr') && text) {
+        const viewMatch = `${href} ${attrs}`.match(/fn_selectView\(\s*['"]?(\d+)['"]?\s*\)/i);
+        if (viewMatch) {
+          const u = new URL(baseUrl);
+          const detailPath = u.pathname.replace(/\.do$/i, 'd.do');
+          const sep = u.search ? `${u.search}&` : '?';
+          return ` ${text} [URL:${u.origin}${detailPath}${sep}bbtSn=${viewMatch[1]}] `;
+        }
+      }
+
+      // 홍성군청 게시판 등 href="#view" + onclick="fn_search_detail('ID')" 형태 지원
+      if (href.startsWith('#') && baseUrl.includes('hongseong.go.kr') && text) {
+        const detailMatch = attrs.match(/\bonclick=["'][^"']*fn_search_detail\(\s*['"]?([A-Za-z0-9_-]+)['"]?\s*\)/i);
+        if (detailMatch) {
+          const u = new URL(baseUrl);
+          const viewPath = u.pathname.replace(/\/list\.do$/i, '/view.do');
+          return ` ${text} [URL:${u.origin}${viewPath}?nttId=${detailMatch[1]}] `;
+        }
+      }
+
+      // 상주시청 축제·행사 카드형 목록 등 href="javascript:;" + onclick="festivalList.view('ID')" 형태 지원
+      if (baseUrl.includes('sangju.go.kr') && text) {
+        const festivalMatch = attrs.match(/\bonclick=["'][^"']*festivalList\.view\(\s*['"]?(\d+)['"]?\s*\)/i);
+        if (festivalMatch) {
+          const u = new URL(baseUrl);
+          return ` ${text} [URL:${u.origin}${u.pathname}#fstvlNo=${festivalMatch[1]}] `;
         }
       }
 
@@ -275,7 +322,7 @@ export function validateBoardPageHtml(
   try {
     const parsedUrl = new URL(targetUrl);
     const pathname = parsedUrl.pathname;
-    const hasBoardQueryParam = /(menu_id|menuid|menuUid|boardUid|menuCd|menucd|boardId|bbsNo|bbsId|bcIdx|mid|key)=/i.test(
+    const hasBoardQueryParam = /(menu_id|menuid|menuUid|boardUid|menuCd|menucd|boardId|bbsNo|bbsId|bcIdx|mid|key|page_id|p|c|mnNo|ptIdx|contentUid)=/i.test(
       parsedUrl.search
     );
     if (
@@ -310,7 +357,7 @@ export function validateBoardPageHtml(
     return { ok: false, reason: '존재하지 않거나 오류 페이지로 연결됨' };
   }
 
-  const suspiciousMatch = combinedTitleAndHeadings.match(SUSPICIOUS_BOARD_KEYWORDS);
+  const suspiciousMatch = title.match(SUSPICIOUS_BOARD_KEYWORDS);
   if (suspiciousMatch && !orgName.includes(suspiciousMatch[0])) {
     return {
       ok: false,

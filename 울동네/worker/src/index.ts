@@ -183,77 +183,83 @@ export async function collectFromGov24Api(
     return { created: 0, latestTitle: target.last_item_title };
   }
 
-  const apiUrl = `${target.target_url}?page=1&perPage=10&serviceKey=${encodeURIComponent(env.GOV24_API_KEY)}`;
-  const res = await fetchWithTimeout(apiUrl, 30000);
-  if (!res.ok) {
-    throw new Error(`Gov24 API HTTP ${res.status}`);
-  }
-
-  const json = (await res.json()) as { data?: Gov24ServiceItem[] };
-  const items = Array.isArray(json.data) ? json.data : [];
-  if (items.length === 0) {
-    return { created: 0, latestTitle: target.last_item_title };
-  }
-
   const existing = await fetchExistingPostSignatures(env, target.id);
   let created = 0;
   let lastPersonaId: number | null = null;
+  let latestTitle: string | null = null;
 
-  for (const item of items) {
-    if (created >= maxNewPosts) break;
-    const serviceId = item.서비스ID;
-    const title = item.서비스명;
-    if (!serviceId || !title) continue;
+  for (let page = 1; page <= 10 && created < maxNewPosts; page++) {
+    const apiUrl = `${target.target_url}?page=${page}&perPage=30&serviceKey=${encodeURIComponent(env.GOV24_API_KEY)}`;
+    const res = await fetchWithTimeout(apiUrl, 30000);
+    if (!res.ok) {
+      if (page === 1) throw new Error(`Gov24 API HTTP ${res.status}`);
+      break;
+    }
 
-    const externalId = `gov24_${serviceId}`;
-    const detailUrl = item.상세조회URL || `https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${serviceId}`;
-    if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
-    markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
-    const combinedText = [
-      `서비스명: ${title}`,
-      `소관기관: ${item.소관기관명 ?? '중앙부처'}`,
-      `요약: ${item.서비스목적요약 ?? ''}`,
-      `지원대상: ${item.지원대상 ?? ''}`,
-      `지원내용: ${item.지원내용 ?? ''}`,
-      `신청방법: ${item.신청방법 ?? ''}`,
-      `신청기한: ${item.신청기한 ?? ''}`,
-      `문의처: ${item.문의처 ?? ''}`
-    ].join('\n');
+    const json = (await res.json()) as { data?: Gov24ServiceItem[] };
+    const items = Array.isArray(json.data) ? json.data : [];
+    if (items.length === 0) break;
+    if (!latestTitle && items[0]?.서비스명) latestTitle = items[0].서비스명;
 
-    const persona = pickPersonaStyle(lastPersonaId);
-    lastPersonaId = persona.id;
-    const resolvedRegion = resolveRegionFromApiMetadata(
-      { orgName: item.소관기관명 },
-      target
-    );
-    const effectiveTarget = { ...target, ...resolvedRegion };
+    for (const item of items) {
+      if (created >= maxNewPosts) break;
+      const serviceId = item.서비스ID;
+      const title = item.서비스명;
+      if (!serviceId || !title) continue;
 
-    const generated = await generateWelfarePost(env, {
-      target: effectiveTarget,
-      noticeTitle: title,
-      detailUrl,
-      detailText: combinedText,
-      hasAttachmentOnly: false,
-      persona
-    });
+      const externalId = `gov24_${serviceId}`;
+      const detailUrl = item.상세조회URL || `https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${serviceId}`;
+      if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
+      markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
+      const combinedText = [
+        `서비스명: ${title}`,
+        `소관기관: ${item.소관기관명 ?? '중앙부처'}`,
+        `요약: ${item.서비스목적요약 ?? ''}`,
+        `지원대상: ${item.지원대상 ?? ''}`,
+        `지원내용: ${item.지원내용 ?? ''}`,
+        `신청방법: ${item.신청방법 ?? ''}`,
+        `신청기한: ${item.신청기한 ?? ''}`,
+        `문의처: ${item.문의처 ?? ''}`
+      ].join('\n');
 
-    const saved = await saveAndNotifyPost(env, {
-      target,
-      generated,
-      externalId,
-      orgName: item.소관기관명 || target.org_name,
-      personaId: persona.id,
-      hasAttachmentOnly: false,
-      sourceUrl: detailUrl,
-      regionOverride: resolvedRegion
-    });
+      const persona = pickPersonaStyle(lastPersonaId);
+      lastPersonaId = persona.id;
+      const resolvedRegion = resolveRegionFromApiMetadata(
+        { orgName: item.소관기관명 },
+        target
+      );
+      const effectiveTarget = { ...target, ...resolvedRegion };
 
-    if (saved) created++;
+      const generated = await generateWelfarePost(env, {
+        target: effectiveTarget,
+        noticeTitle: title,
+        detailUrl,
+        detailText: combinedText,
+        hasAttachmentOnly: false,
+        persona
+      });
+
+      const saved = await saveAndNotifyPost(env, {
+        target,
+        generated,
+        externalId,
+        orgName: item.소관기관명 || target.org_name,
+        personaId: persona.id,
+        hasAttachmentOnly: false,
+        sourceUrl: detailUrl,
+        regionOverride: resolvedRegion
+      });
+
+      if (saved) {
+        created++;
+        latestTitle = title;
+      }
+    }
   }
 
   return {
     created,
-    latestTitle: items[0]?.서비스명 ?? target.last_item_title
+    latestTitle: latestTitle ?? target.last_item_title
   };
 }
 
@@ -282,82 +288,86 @@ export async function collectFromWelfareApi(
     return { created: 0, latestTitle: target.last_item_title };
   }
 
-  const sep = target.target_url.includes('?') ? '&' : '?';
-  const apiUrl = `${target.target_url}${sep}serviceKey=${encodeURIComponent(env.WELFARE_API_KEY)}&callTp=L&pageNo=1&numOfRows=10&srchKeyCode=003`;
-  const res = await fetchWithTimeout(apiUrl, 30000);
-  if (!res.ok) {
-    throw new Error(`Welfare API HTTP ${res.status}`);
-  }
-
-  const xml = await res.text();
-  const blocks = xml.match(/<servList>[\s\S]*?<\/servList>/gi) ?? [];
-  if (blocks.length === 0) {
-    return { created: 0, latestTitle: target.last_item_title };
-  }
-
   const existing = await fetchExistingPostSignatures(env, target.id);
   let created = 0;
   let lastPersonaId: number | null = null;
   let firstTitle: string | null = null;
 
-  for (const block of blocks) {
-    if (created >= maxNewPosts) break;
-    const servId = extractXmlTag(block, 'servId');
-    const title = extractXmlTag(block, 'servNm');
-    if (!servId || !title) continue;
-    if (!firstTitle) firstTitle = title;
+  const sep = target.target_url.includes('?') ? '&' : '?';
+  for (let pageNo = 1; pageNo <= 10 && created < maxNewPosts; pageNo++) {
+    const apiUrl = `${target.target_url}${sep}serviceKey=${encodeURIComponent(env.WELFARE_API_KEY)}&callTp=L&pageNo=${pageNo}&numOfRows=30&srchKeyCode=003`;
+    const res = await fetchWithTimeout(apiUrl, 30000);
+    if (!res.ok) {
+      if (pageNo === 1) throw new Error(`Welfare API HTTP ${res.status}`);
+      break;
+    }
 
-    const externalId = `welfare_${servId}`;
-    const detailUrl =
-      extractXmlTag(block, 'servDtlLink') ||
-      `https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=${servId}`;
-    if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
-    markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
+    const xml = await res.text();
+    const blocks = xml.match(/<servList>[\s\S]*?<\/servList>/gi) ?? [];
+    if (blocks.length === 0) break;
 
-    const ctpvNm = extractXmlTag(block, 'ctpvNm');
-    const sggNm = extractXmlTag(block, 'sggNm');
-    const jurMnofNm = extractXmlTag(block, 'jurMnofNm');
-    const orgName = [ctpvNm, sggNm, jurMnofNm].filter(Boolean).join(' ') || target.org_name;
+    for (const block of blocks) {
+      if (created >= maxNewPosts) break;
+      const servId = extractXmlTag(block, 'servId');
+      const title = extractXmlTag(block, 'servNm');
+      if (!servId || !title) continue;
+      if (!firstTitle) firstTitle = title;
 
-    const combinedText = [
-      `서비스명: ${title}`,
-      `소관기관/지역: ${orgName}`,
-      `요약: ${extractXmlTag(block, 'servDgst')}`,
-      `생애주기: ${extractXmlTag(block, 'lifeNmArray')}`,
-      `대상특성: ${extractXmlTag(block, 'trgterIndvdlNmArray')}`,
-      `관심주제: ${extractXmlTag(block, 'intrsThemaNmArray')}`,
-      `최종수정일: ${extractXmlTag(block, 'lastModYmd')}`
-    ].join('\n');
+      const externalId = `welfare_${servId}`;
+      const detailUrl =
+        extractXmlTag(block, 'servDtlLink') ||
+        `https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=${servId}`;
+      if (isAlreadyCollected(existing, { externalId, sourceUrl: detailUrl, title })) continue;
+      markAsCollected(existing, { externalId, sourceUrl: detailUrl, title });
 
-    const persona = pickPersonaStyle(lastPersonaId);
-    lastPersonaId = persona.id;
-    const resolvedRegion = resolveRegionFromApiMetadata(
-      { ctpvNm, sggNm, orgName },
-      target
-    );
-    const effectiveTarget = { ...target, ...resolvedRegion };
+      const ctpvNm = extractXmlTag(block, 'ctpvNm');
+      const sggNm = extractXmlTag(block, 'sggNm');
+      const jurMnofNm = extractXmlTag(block, 'jurMnofNm');
+      const orgName = [ctpvNm, sggNm, jurMnofNm].filter(Boolean).join(' ') || target.org_name;
 
-    const generated = await generateWelfarePost(env, {
-      target: effectiveTarget,
-      noticeTitle: title,
-      detailUrl,
-      detailText: combinedText,
-      hasAttachmentOnly: false,
-      persona
-    });
+      const combinedText = [
+        `서비스명: ${title}`,
+        `소관기관/지역: ${orgName}`,
+        `요약: ${extractXmlTag(block, 'servDgst')}`,
+        `생애주기: ${extractXmlTag(block, 'lifeNmArray')}`,
+        `대상특성: ${extractXmlTag(block, 'trgterIndvdlNmArray')}`,
+        `관심주제: ${extractXmlTag(block, 'intrsThemaNmArray')}`,
+        `최종수정일: ${extractXmlTag(block, 'lastModYmd')}`
+      ].join('\n');
 
-    const saved = await saveAndNotifyPost(env, {
-      target,
-      generated,
-      externalId,
-      orgName,
-      personaId: persona.id,
-      hasAttachmentOnly: false,
-      sourceUrl: detailUrl,
-      regionOverride: resolvedRegion
-    });
+      const persona = pickPersonaStyle(lastPersonaId);
+      lastPersonaId = persona.id;
+      const resolvedRegion = resolveRegionFromApiMetadata(
+        { ctpvNm, sggNm, orgName },
+        target
+      );
+      const effectiveTarget = { ...target, ...resolvedRegion };
 
-    if (saved) created++;
+      const generated = await generateWelfarePost(env, {
+        target: effectiveTarget,
+        noticeTitle: title,
+        detailUrl,
+        detailText: combinedText,
+        hasAttachmentOnly: false,
+        persona
+      });
+
+      const saved = await saveAndNotifyPost(env, {
+        target,
+        generated,
+        externalId,
+        orgName,
+        personaId: persona.id,
+        hasAttachmentOnly: false,
+        sourceUrl: detailUrl,
+        regionOverride: resolvedRegion
+      });
+
+      if (saved) {
+        created++;
+        firstTitle = title;
+      }
+    }
   }
 
   return {
@@ -404,7 +414,8 @@ export async function collectFromWebBoard(
     }
   }
 
-  const cleanListText = extractCleanTextFromHtml(sourceHtml, target.target_url, 3000);
+  const maxExtractChars = target.target_url.includes('korea.kr') ? 8000 : 3000;
+  const cleanListText = extractCleanTextFromHtml(sourceHtml, target.target_url, maxExtractChars);
   const pageHash = await sha256Hex(buildBoardListFingerprint(cleanListText));
 
   // 해시 기반 0원 방어: 페이지 변경 없으면 AI 호출 없이 즉시 종료

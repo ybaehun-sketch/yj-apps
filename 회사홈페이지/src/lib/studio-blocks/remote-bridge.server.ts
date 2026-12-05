@@ -205,7 +205,7 @@ export async function remoteSavePost(
     body: string;
     published: boolean;
   },
-): Promise<{ ok: true }> {
+): Promise<{ ok: true; id?: string | undefined }> {
   const block = getBlock(appKey);
   const client = createRemoteSupabase(block.remoteEnvPrefix);
   if (!client || !block.blogAdapter) {
@@ -232,8 +232,9 @@ export async function remoteSavePost(
   }
 
   const table = getTableName(block.blogAdapter);
+  const cleanSlug = (input.slug || `post-${Date.now()}`).trim().toLowerCase();
   const payload = {
-    slug: (input.slug || `post-${Date.now()}`).trim().toLowerCase(),
+    slug: cleanSlug,
     title: input.title.trim(),
     description: (input.description ?? "").trim(),
     body: input.body,
@@ -241,12 +242,24 @@ export async function remoteSavePost(
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = input.id
-    ? await client.from(table).update(payload).eq("id", input.id)
-    : await client.from(table).insert(payload);
+  let targetId = input.id;
+  if (!targetId) {
+    const { data: existing } = await client
+      .from(table)
+      .select("id")
+      .eq("slug", cleanSlug)
+      .maybeSingle();
+    if (existing?.id) {
+      targetId = String(existing.id);
+    }
+  }
+
+  const { data: savedRow, error } = targetId
+    ? await client.from(table).update(payload).eq("id", targetId).select("id").maybeSingle()
+    : await client.from(table).insert(payload).select("id").maybeSingle();
 
   if (error) throw new Error(`${block.name} 저장 실패: ${error.message}`);
-  return { ok: true };
+  return { ok: true, id: savedRow?.id ? String(savedRow.id) : targetId };
 }
 
 export async function remoteSaveMultilangPosts(

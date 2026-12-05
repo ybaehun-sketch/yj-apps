@@ -81,6 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, interactive-widget=resizes-content" },
+      { name: "google-adsense-account", content: "ca-pub-1356528417680958" },
       { name: "google-site-verification", content: "oVpJuR6PduzElCugJLL2Z8hmIXk44B5dro18v69RniE" },
       { name: "naver-site-verification", content: "77feab6f3e3ff6789c38aee16e63f378005a3fd4" },
       { title: "찻잔 타로 — 따뜻한 대화형 타로 상담" },

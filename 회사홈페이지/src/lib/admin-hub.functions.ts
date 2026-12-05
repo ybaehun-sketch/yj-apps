@@ -471,8 +471,6 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { getBlogAiSettings } = await import("./blog-ai-prompts.server");
-    const { remoteSavePost } = await import("./studio-blocks/remote-bridge.server");
-    const { saveMultilangBundle } = await import("./blog-multilang.server");
 
     const settings = await getBlogAiSettings(data.appKey);
     const topicLine =
@@ -504,14 +502,6 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
     const finalDesc = reviewed.revisedDescription ?? draftDesc;
     const finalBody = reviewed.revisedBody || draftBody;
 
-    await remoteSavePost(data.appKey, {
-      slug,
-      title: finalTitle,
-      description: finalDesc,
-      body: finalBody,
-      published: true,
-    });
-
     let translations: Awaited<ReturnType<typeof translateToThreeLanguages>> | null = null;
     let translationWarning: string | undefined;
     if (data.includeMultilang) {
@@ -521,14 +511,9 @@ export const hubOneClickPublishPost = createServerFn({ method: "POST" })
           description: finalDesc,
           body: finalBody,
         });
-        await saveMultilangBundle(data.appKey, slug, translations);
-        if (["teacuptarot", "dreamsoban", "bambooforest"].includes(data.appKey)) {
-          const { remoteSaveMultilangPosts } = await import("./studio-blocks/remote-bridge.server");
-          await remoteSaveMultilangPosts(data.appKey, slug, translations, true);
-        }
       } catch (err) {
         console.error("[원클릭 3개 국어 번역 오류]", err);
-        translationWarning = "한국어 글 작성·검수·발행은 완료되었지만, 3개 국어 번역 중 일시적인 오류가 발생했어요. '4개 국어 동시 번역' 버튼을 눌러 다시 시도해 주세요.";
+        translationWarning = "한국어 글 작성·검수는 완료되었지만, 3개 국어 번역 중 일시적인 오류가 발생했어요. '4개 국어 동시 번역' 버튼을 눌러 다시 시도해 주세요.";
       }
     }
 

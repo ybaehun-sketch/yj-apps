@@ -76,6 +76,32 @@ function cleanSuccessItemTitle(rawTitle: string | null): string | null {
   return trimmed;
 }
 
+const hostQueue = new Map<string, Promise<void>>();
+const SAME_HOST_DELAY_MS = 1500;
+
+/**
+ * 같은 지자체·기관 서버에 여러 게시판을 연속 요청할 때 최소 간격을 두어 응답 지연·차단을 예방한다.
+ */
+async function waitForHostSlot(targetUrl: string): Promise<void> {
+  let host = '';
+  try {
+    host = new URL(targetUrl).hostname;
+  } catch {
+    return;
+  }
+  if (!host) return;
+
+  const prev = hostQueue.get(host) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  hostQueue.set(host, next);
+
+  await prev;
+  setTimeout(release, SAME_HOST_DELAY_MS);
+}
+
 async function runSingleTarget(
   env: Env,
   target: CrawlTarget,
@@ -105,6 +131,7 @@ async function runSingleTarget(
       return { ok: true, created: result.created, skippedByHash: 0 };
     }
 
+    await waitForHostSlot(target.target_url);
     const result = await collectFromWebBoard(env, target, maxNewPosts);
     await updateCrawlTargetState(env, target.id, {
       last_page_hash: result.pageHash,
@@ -174,7 +201,7 @@ async function main(): Promise<void> {
     ? await fetchTargetById(env, targetId)
     : koreanRelay
       ? await fetchKoreanRelayTargets(env)
-      : await fetchOldestActiveTargets(env, 1000, roundStartedAt, sigungu);
+      : await fetchOldestActiveTargets(env, 5000, roundStartedAt, sigungu);
   console.log(
     `[${targetId ? '울동네 개별 대상 직접 재순찰 출동' : koreanRelay ? '한국 중계 순찰 출동' : '울동네 통합 순찰 출동'}] 대상 ${targets.length}곳${targetId ? ` (ID: ${targetId})` : sigungu ? ` (${sigungu})` : ''}, 블로그마무리=${shouldFinalizeBlog}`
   );
@@ -183,7 +210,7 @@ async function main(): Promise<void> {
   let skippedByHash = 0;
   const retryQueue: CrawlTarget[] = [];
 
-  const CONCURRENCY = 8;
+  const CONCURRENCY = 12;
   for (let i = 0; i < targets.length; i += CONCURRENCY) {
     const chunk = targets.slice(i, i + CONCURRENCY);
     await Promise.all(
